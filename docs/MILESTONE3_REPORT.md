@@ -81,7 +81,7 @@ k-NN was not run with the real prior in this milestone; it is planned for Milest
 The explanations below are our reading of the results, not tested causes, unless stated.
 
 1. **Perceptron vs Naive Bayes.** The Perceptron leads by 2.4 points on the balanced test, far beyond the seed spread (about 0.2 points). On the natural test they tie (0.2-point gap, smaller than the std), and Naive Bayes is clearly better on top-3. A plausible reason is that the Perceptron learns discriminative weights that separate similar chapters when classes are equally common, while Naive Bayes produces better-calibrated scores, which helps when ranking the top three.
-2. **k-NN is last and least stable.** It is 6 to 10 points behind on every measure, its std is 5 to 10 times larger, and its best k changes with the seed (5, 15 or 30). It must find the same short, generic description among the training rows; one-word descriptions such as "SPARE PARTS" have many near-identical neighbours in several chapters.
+2. **k-NN is last and least stable.** It is 7 to 12 points behind the best method on every measure, its std is 4 to 13 times larger, and its best k changes with the seed (5, 15 or 30). It must find the same short, generic description among the training rows; one-word descriptions such as "SPARE PARTS" have many near-identical neighbours in several chapters.
 3. **More vocabulary helped; bigrams only above the cap.** Every method gained 3.5 to 4.5 points over Milestone 2 from using the full vocabulary. Bigrams lowered scores under a 5,000 or 10,000 cap (they take slots from single words) and added about 1 point at 40,000.
 4. **Number tokens: no clear gain.** Validation macro-F1 with number tokens at 40,000 and bigrams is 0.6898 (Naive Bayes) and 0.7183 (Perceptron), against 0.6957 and 0.7157 without. The differences are within about 0.6 points on a single seed, so we treat them as ties. The `--numbers 1` runs on the seeds phase are planned for Milestone 4.
 5. **Real prior: a large natural-test gain at a balanced-test cost.** It raises natural accuracy by about 7 to 8 points and natural macro-F1 by about 10 to 11 points, cuts the value on wrong rows by about 6 points, and nearly removes the chapter-01 problem from Milestone 2 (273 → 6 rows for Naive Bayes). Balanced scores drop because the prior favours common chapters. Which setting is "better" depends on the use: the natural test matches real customs traffic.
@@ -108,7 +108,7 @@ The explanations below are our reading of the results, not tested causes, unless
 ## E. Problems Encountered
 
 - **Slow NumPy.** NumPy installed with `apt` ran about 80 times slower than pip's (5 against 418 GFLOPS on the same laptop). We now use a virtual environment.
-- **k-NN cost.** One k-NN seed takes about 10 minutes on the balanced test and about 17 on the natural test. Real-prior runs for Naive Bayes took from 207 to 2,959 seconds depending on the run, so timings in `seeds.csv` are not a clean measure of method cost.
+- **k-NN cost.** One k-NN seed takes about 17 minutes (both test sets). Real-prior runs for Naive Bayes took from 207 to 2,959 seconds depending on the run, so timings in `seeds.csv` are not a clean measure of method cost.
 - **Zero spread for Naive Bayes.** With a fixed training set its std would be 0, so the seed now decides which rows survive the per-chapter cap.
 - **Edge-of-grid settings.** In Milestone 2, 5 epochs and k = 15 sat at the edge of the grids, so the grids were widened (epochs 2, 3, 5, 10 and k 1, 5, 15, 30, 50).
 - **Unstable prior strength** (Section C, item 6).
