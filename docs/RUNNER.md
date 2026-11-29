@@ -131,3 +131,36 @@ first time new rows are appended (old rows get `numbers=0`); existing values are
 With the default settings (`--prior balanced --numbers 0`) results are identical to before.
 
 Tests: `tests/test_priors_numbers.py` (fake data, no download needed).
+
+## Milestone 4 additions
+
+Run everything in order with `scripts/run_m4.ps1` (Windows) or the same commands by hand.
+
+### Fast k-NN search (same results)
+`KNN.neighbours` now uses an inverted index: for every word, the training rows that contain it
+and the word's weight there. A query reads only its own words' lists and adds up the products
+with `np.bincount`; rows sharing no word score 0, exactly as the full dot product gives them.
+So the neighbours and votes are the same as the Milestone 3 dense search (`search="dense"`, kept
+for tests), but most of the multiplications (by zero) are skipped. On synthetic data of our size
+one k-NN run went from minutes to about 30 seconds. Equal similarities at the k-th place may be
+broken differently, so a k-NN result can differ in the last digit from Milestone 3.
+
+### Lab 06 k-NN (`--methods knn_euclid`)
+Euclidean distance on binary word vectors with a plain majority vote, as in Lab 06 and as
+promised in the Milestone 1 proposal. It counts as a variant of k-NN, not a fourth method.
+
+### Decision Tree (`--methods tree`, method name `decision_tree`)
+CART with Gini impurity on binary word presence, written from scratch (`DecisionTree` in
+`hsclf/models.py`). One tree is grown to depth 1600 and every depth in
+`GRIDS["decision_tree"]` is read from it on validation; the refit uses the chosen depth.
+`TREE_MIN_LEAF = 3` rows per side. Scores are log Laplace-smoothed leaf shares, so the real
+prior is added like for Naive Bayes. `scripts/show_tree_rules.py` prints the top of the tree as
+if/else rules (`results/tree_rules.txt`) to compare with the HS chapter definitions.
+
+### Stable prior strength (`--prior-rule combined`, the new default)
+Milestone 3 chose the strength by natural-2022 accuracy alone, which cannot see the cost on
+rare chapters, and picked different strengths on different seeds. The combined rule picks the
+strength with the best average of natural-2022 accuracy and balanced-2022-validation macro-F1.
+Both come from 2022, so the test sets are still untouched. `--prior-rule natural_acc` keeps the
+old rule. The rule is saved in the new `prior_rule` column; old real-prior rows are upgraded to
+`natural_acc`, the rule they were made with.

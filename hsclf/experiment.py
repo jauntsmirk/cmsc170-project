@@ -12,9 +12,12 @@ noisy-chapter runs. It follows the same protocol as run_experiments.py:
   3. refit vocabulary + model on train + val, then evaluate on both test sets
 
 prior="real" adds one step between 2 and 3: the strength of the real chapter
-prior (see adjust_for_prior in models.py) is chosen by accuracy on the 2022
-natural sample (natural_sample.csv), so the test sets are still never used to
-choose anything. numbers=True keeps "220v"-style tokens (see text.tokenize).
+prior (see adjust_for_prior in models.py) is chosen on 2022 data only, so the
+test sets are still never used to choose anything. prior_rule decides how:
+  "natural_acc" (Milestone 3): best accuracy on the 2022 natural sample
+  "combined"    (Milestone 4 default): best average of that accuracy and the
+                macro-F1 on the balanced 2022 validation set, so the choice also
+                sees what the prior costs on rare chapters numbers=True keeps "220v"-style tokens (see text.tokenize).
 
 With seed 170 and default settings, train and val are row-for-row the same as
 data/processed/train.csv and val.csv (the Milestone 2 splits).
@@ -27,7 +30,8 @@ import time
 import numpy as np
 
 from hsclf.metrics import evaluate, macro_f1
-from hsclf.models import KNN, MultinomialNB, Perceptron, adjust_for_prior, prior_log_ratio
+from hsclf.models import (KNN, DecisionTree, MultinomialNB, Perceptron, adjust_for_prior,
+                          prior_log_ratio)
 from hsclf.split import cap_per_chapter, parse_years
 from hsclf.tabular import read_csv
 from hsclf.text import Vectorizer
@@ -42,14 +46,23 @@ GRIDS = {
     "naive_bayes": [0.01, 0.1, 0.5, 1.0], # alpha (0.5 wins, inside the grid)
     "perceptron": [2, 3, 5, 10], # epochs (Milestone 2 tried only 5 and 10)
     "knn": [1, 5, 15, 30, 50], # k (Milestone 2 stopped at 15, which kept winning)
+    "knn_euclid": [1, 5, 15, 30, 50], # k, Lab 06 version: Euclidean distance, majority vote
+    # max depth, all read from one tree grown to the largest. Word-presence trees are long chains
+    # (each split peels off the rows with one keyword and the "no" branch goes on), so a useful
+    # depth can be in the hundreds; nodes, not depth, set the cost.
+    "decision_tree": [25, 50, 100, 200, 400, 800, 1600],
 }
-FEATURES = {"naive_bayes": "count", "perceptron": "tfidf", "knn": "tfidf"}
+FEATURES = {"naive_bayes": "count", "perceptron": "tfidf", "knn": "tfidf",
+            "knn_euclid": "binary", "decision_tree": "binary"}
+KNN_METHODS = ("knn", "knn_euclid")
+TREE_MIN_LEAF = 3  # rows each side of a split must keep (fixed, not tuned)
 KNN_VAL_LIMIT = 4000  # random validation rows used to tune k-NN (speed)
 # prior="real": strengths tried on the 2022 natural sample. 0 = balanced (no correction),
 # 1 = full Bayes correction. Larger values are there for the Perceptron, whose scores are
 # not log-probabilities, so its right strength is not known in advance.
 PRIOR_GRID = [0, 0.25, 0.5, 1, 2, 4]
 PRIORS = ("balanced", "real")
+PRIOR_RULES = ("natural_acc", "combined")
 
 _DATA = {}  # loaded CSVs, kept between calls so files are read only once
 
@@ -139,24 +152,46 @@ def _make(method, param, C, seed, prior):
         return Perceptron(C, epochs=param, averaged=True, seed=seed)
     if method == "knn":
         return KNN(C, k=param)
+    if method == "knn_euclid":
+        return KNN(C, k=param, metric="euclid", weighted=False)
+    if method == "decision_tree":
+        return DecisionTree(C, max_depth=param, min_leaf=TREE_MIN_LEAF)
     raise ValueError("unknown method: " + method)
+
+
+def _votes(method):
+    """k-NN scores are vote totals (prior multiplies them); the others are log-scale (prior adds)."""
+    return method in KNN_METHODS
+
+
+def _subset(X, y, seed, limit):
+    """A seeded random subset of rows (used to keep k-NN tuning affordable)."""
+    if limit and limit < len(y):
+        idx = np.sort(np.random.RandomState(seed).choice(len(y), limit, replace=False))
+        return X.take_rows(idx), y[idx]
+    return X, y
 
 
 def _tune(method, Xtr, ytr, Xv, yv, C, seed, prior):
     """Returns (best_param, best_val_macro_f1, all scores) by macro-F1 on validation."""
     scores = {}
-    if method == "knn":
-        if KNN_VAL_LIMIT and KNN_VAL_LIMIT < len(yv):
-            iv = np.sort(np.random.RandomState(seed).choice(len(yv), KNN_VAL_LIMIT, replace=False))
-            Xv, yv = Xv.take_rows(iv), yv[iv]
+    if method in KNN_METHODS:
+        Xv, yv = _subset(Xv, yv, seed, KNN_VAL_LIMIT)
         # one neighbour search with the largest k, then every smaller k is a slice of it
-        kmax = max(GRIDS["knn"])
-        model = KNN(C, k=kmax).fit(Xtr, ytr)
+        kmax = max(GRIDS[method])
+        model = _make(method, kmax, C, seed, prior).fit(Xtr, ytr)
         sims, labels = model.neighbours(Xv, kmax)
-        for k in GRIDS["knn"]:
+        for k in GRIDS[method]:
             pred = model.scores_from_neighbours(sims, labels, k).argmax(1)
             scores[k] = macro_f1(evaluate(yv, pred, C)[1])
-            log(f"  [knn] k={k} val macro-F1={scores[k]:.4f}")
+            log(f"  [{method}] k={k} val macro-F1={scores[k]:.4f}")
+    elif method == "decision_tree":
+        # one tree grown to the largest depth; every smaller depth is read from it
+        model = _make(method, max(GRIDS[method]), C, seed, prior).fit(Xtr, ytr)
+        log(f"  [decision_tree] grown: {len(model.feature):,} nodes")
+        for d in GRIDS[method]:
+            scores[d] = macro_f1(evaluate(yv, model.predict(Xv, max_depth=d), C)[1])
+            log(f"  [decision_tree] depth={d} leaves={model.n_leaves(d):,} val macro-F1={scores[d]:.4f}")
     else:
         for p in GRIDS[method]:
             model = _make(method, p, C, seed, prior).fit(Xtr, ytr)
@@ -166,28 +201,44 @@ def _tune(method, Xtr, ytr, Xv, yv, C, seed, prior):
     return best, scores[best], scores
 
 
-def _tune_prior(method, model, Xn, yn, C, log_ratio, seed):
+def _tune_prior(method, model, Xn, yn, Xv, yv, C, log_ratio, seed, rule="combined"):
     """
-    Chooses the prior strength by ACCURACY on the 2022 natural sample (real chapter mix).
-    Accuracy, not macro-F1, because the prior is meant for traffic with the real mix,
-    and macro-F1 deliberately ignores how common each chapter is.
-    `model` is already trained on the training rows. Returns (best_strength, all accuracies).
+    Chooses the prior strength on 2022 data only. `model` is trained on the training rows.
+      Xn, yn  the 2022 natural sample (real chapter mix)
+      Xv, yv  the balanced 2022 validation set
+    rule="natural_acc" (Milestone 3): best accuracy on the natural sample. It cannot see what
+        the prior costs on rare chapters, and in Milestone 3 it picked different strengths on
+        different seeds (Perceptron seed 172 picked a strength that was worse on both tests).
+    rule="combined" (Milestone 4): best average of natural accuracy and balanced macro-F1,
+        both from 2022. A strength now has to help real traffic without wrecking rare chapters.
+    Ties keep the weaker strength. Returns (best_strength, {strength: (nat_acc, bal_f1, score)}).
     """
-    if method == "knn" and KNN_VAL_LIMIT and KNN_VAL_LIMIT < len(yn):
-        idx = np.sort(np.random.RandomState(seed).choice(len(yn), KNN_VAL_LIMIT, replace=False))
-        Xn, yn = Xn.take_rows(idx), yn[idx]
-    base = model.scores(Xn)  # scored once; every strength reuses it
-    accs = {}
+    if rule not in PRIOR_RULES:
+        raise ValueError("unknown prior rule: %r (use one of %s)" % (rule, PRIOR_RULES))
+    if method in KNN_METHODS:
+        Xn, yn = _subset(Xn, yn, seed, KNN_VAL_LIMIT)
+        Xv, yv = _subset(Xv, yv, seed, KNN_VAL_LIMIT)
+    base_n = model.scores(Xn)  # scored once; every strength reuses them
+    base_v = model.scores(Xv) if rule == "combined" else None
+    table = {}
     for st in PRIOR_GRID:
-        pred = adjust_for_prior(base, log_ratio, st, votes=(method == "knn")).argmax(1)
-        accs[st] = float(np.mean(pred == yn))
-        log(f"  [{method}] prior strength={st} natural-2022 accuracy={accs[st]:.4f}")
-    best = max(accs, key=accs.get)  # first one wins a tie, so ties keep the weaker prior
-    return best, accs
+        acc = float(np.mean(adjust_for_prior(base_n, log_ratio, st, votes=_votes(method)).argmax(1) == yn))
+        f1 = ""
+        score = acc
+        if rule == "combined":
+            pv = adjust_for_prior(base_v, log_ratio, st, votes=_votes(method)).argmax(1)
+            f1 = macro_f1(evaluate(yv, pv, C)[1])
+            score = (acc + f1) / 2
+        table[st] = (acc, f1, score)
+        log(f"  [{method}] prior strength={st} natural-2022 acc={acc:.4f}"
+            + (f" balanced-val macro-F1={f1:.4f} score={score:.4f}" if rule == "combined" else ""))
+    best = max(table, key=lambda st: table[st][2])  # first one wins a tie: the weaker prior
+    return best, table
 
 
 def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
-            exclude_chapters=(), train_frac=1.0, phase="seeds", numbers=False):
+            exclude_chapters=(), train_frac=1.0, phase="seeds", numbers=False,
+            prior_rule="combined"):
     """
     Runs one method once and returns a list of result rows (dicts).
 
@@ -195,11 +246,15 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
                    Used to choose vocabulary size and bigrams without touching test.
                    The prior is not used here (validation is balanced).
     phase="seeds": full protocol, returns one row per test set (test_bal, test_nat).
-    prior="real":  real chapter priors, strength chosen on the 2022 natural sample.
+    prior="real":  real chapter priors, strength chosen on 2022 data by prior_rule
+                   ("combined" or "natural_acc", see _tune_prior). Ignored for "balanced".
     numbers=True:  keep "220v"-style tokens (see text.tokenize).
     """
     if prior not in PRIORS:
         raise ValueError("unknown prior: %r (use one of %s)" % (prior, PRIORS))
+    if prior == "real" and prior_rule not in PRIOR_RULES:
+        raise ValueError("unknown prior rule: %r (use one of %s)" % (prior_rule, PRIOR_RULES))
+    rule = prior_rule if prior == "real" else ""
     t0 = time.time()
     log(f"[{method}] seed={seed} vocab={max_features} bigrams={bigrams} numbers={numbers} "
         f"prior={prior} phase={phase}: start")
@@ -215,7 +270,7 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
     base = {"phase": phase, "method": method, "seed": seed, "max_features": max_features,
             "bigrams": int(bigrams), "numbers": int(numbers), "prior": prior,
             "exclude_chapters": " ".join(sorted(exclude_chapters)), "train_frac": train_frac,
-            "prior_strength": ""}
+            "prior_strength": "", "prior_rule": rule}
 
     # 1-2. vocabulary on train only, tune on validation
     vec = Vectorizer(mode=mode, max_features=max_features, bigrams=bigrams, numbers=numbers)
@@ -240,9 +295,9 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
         ratio_tr = prior_log_ratio(real_chapter_counts(log_data, TRAIN_YEARS, chapters),
                                    np.bincount(y(train), minlength=C))
         m_tr = _make(method, best, C, seed, prior).fit(Xtr, y(train))
-        log(f"[{method}] choosing prior strength on {len(val_nat):,} natural 2022 rows...")
+        log(f"[{method}] choosing prior strength ({rule}) on {len(val_nat):,} natural 2022 rows...")
         strength, _ = _tune_prior(method, m_tr, vec.transform(_texts(val_nat)), y(val_nat),
-                                  C, ratio_tr, seed)
+                                  Xv, y(val), C, ratio_tr, seed, rule)
         base["prior_strength"] = strength
 
     # 3. refit vocabulary and model on train + val, evaluate both test sets
@@ -258,7 +313,7 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
     for name, test_rows in tests.items():
         s = model.scores(vec.transform(_texts(test_rows)))
         if prior == "real":
-            s = adjust_for_prior(s, ratio, strength, votes=(method == "knn"))
+            s = adjust_for_prior(s, ratio, strength, votes=_votes(method))
         pred = s.argmax(1)
         m, _ = evaluate(y(test_rows), pred, C, scores=s, value=_values(test_rows))
         rows.append(dict(base, best_param=best, test_set=name,
