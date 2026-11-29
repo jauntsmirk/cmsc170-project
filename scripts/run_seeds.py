@@ -22,6 +22,7 @@ Milestone 4 experiments (seeds phase only; the sweep never uses them):
     python3 scripts/run_seeds.py --phase seeds --train-frac 0.25 --methods nb,perceptron --seeds 170-172
     python3 scripts/run_seeds.py --phase seeds --exclude 01 --seeds 170-172
     python3 scripts/run_seeds.py --phase seeds --methods knn --prior real --seeds 170
+    python3 scripts/run_seeds.py --phase seeds --prior real_guarded --methods nb,perceptron   # guarded prior strength
 
 --train-frac keeps that share of the training rows. --exclude drops the listed chapters
 from every split (train, validation and both test sets). The feature setting still comes
@@ -120,8 +121,9 @@ def main():
     ap.add_argument("--seeds", default="170-174", help="seeds phase only, e.g. 170-174 or 170,171")
     ap.add_argument("--vocab", default="2000,5000,10000", help="sweep phase: vocabulary sizes to try")
     ap.add_argument("--bigrams", default="0,1", help="sweep phase: 0 = words only, 1 = words + bigrams")
-    ap.add_argument("--prior", choices=["balanced", "real"], default="balanced",
-                    help="seeds phase: real = real chapter priors, strength chosen on the 2022 natural sample")
+    ap.add_argument("--prior", choices=["balanced", "real", "real_guarded"], default="balanced",
+                    help="seeds phase: real = real chapter priors, strength chosen on the 2022 natural sample; "
+                         "real_guarded = same, but a strength may not cost more than 0.04 balanced-validation macro-F1")
     ap.add_argument("--numbers", type=int, choices=[0, 1], default=0,
                     help="1 = keep number+unit tokens such as 220v (text.tokenize)")
     ap.add_argument("--train-frac", type=float, default=1.0,

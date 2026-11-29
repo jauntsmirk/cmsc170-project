@@ -112,7 +112,10 @@ def fig_prior(rows, a, out):
     fig, axes = plt.subplots(2, 2, figsize=(10, 7))
     panels = [("test_nat", "accuracy"), ("test_nat", "macro_f1"), ("test_bal", "accuracy"), ("test_bal", "macro_f1")]
     colors = {"balanced": "#7f7f7f", "real": "#ff7f0e"}
-    labels = dict(NAME, balanced="Balanced prior", real="Real chapter prior")
+    if any(seed_values(rows, a, m, "real_guarded", "test_nat", "accuracy") for m in methods):
+        colors["real_guarded"] = "#9467bd"
+    labels = dict(NAME, balanced="Balanced prior", real="Real chapter prior",
+                  real_guarded="Real prior + balanced guard")
     for ax, (ts, metric) in zip(axes.ravel(), panels):
         data = {(m, p): seed_values(rows, a, m, p, ts, metric) for m in methods for p in colors}
         grouped_bars(ax, methods, list(colors), data, colors, labels, METRIC_NAME[metric],
@@ -216,19 +219,20 @@ def fig_perceptron(path, out):
 def fig_tradeoff(rows, a, out):
     fig, ax = plt.subplots(figsize=(7, 5.5))
     for m in METHODS:
-        for prior, mk in (("balanced", "o"), ("real", "^")):
+        for prior, mk in (("balanced", "o"), ("real", "^"), ("real_guarded", "D")):
             rs = {ts: {int(r["seed"]): r for r in sel(
                 rows, phase="seeds", method=m, prior=prior, test_set=ts, numbers="0", exclude_chapters="",
                 train_frac="1.0", max_features=a.vocab, bigrams=a.bigrams)} for ts in TEST_NAME}
             for s in sorted(set(rs["test_bal"]) & set(rs["test_nat"])):
                 x, y = float(rs["test_bal"][s]["macro_f1"]), float(rs["test_nat"][s]["macro_f1"])
                 ax.scatter(x, y, marker=mk, color=COLOR[m], s=40, alpha=0.85)
-                if prior == "real":
+                if prior != "balanced":
                     ax.annotate(rs["test_nat"][s]["prior_strength"], (x, y), fontsize=7,
                                 xytext=(4, 3), textcoords="offset points")
     h = [plt.Line2D([], [], color=COLOR[m], marker="s", ls="", label=NAME[m]) for m in METHODS]
     h += [plt.Line2D([], [], color="black", marker="o", ls="", label="balanced prior"),
-          plt.Line2D([], [], color="black", marker="^", ls="", label="real prior (label = strength)")]
+          plt.Line2D([], [], color="black", marker="^", ls="", label="real prior (label = strength)"),
+          plt.Line2D([], [], color="black", marker="D", ls="", label="real prior + guard (label = strength)")]
     ax.legend(handles=h, fontsize=8)
     ax.set_xlabel("Balanced-test macro-F1")
     ax.set_ylabel("Natural-test macro-F1")
@@ -294,7 +298,7 @@ def write_table(rows, a, path):
             ("test_nat", "ch01_predicted", "Nat. predicted as ch. 01")]
     lines = ["| Method | Prior | Seeds | " + " | ".join(c[2] for c in cols) + " |",
              "|---|---|---|" + "---|" * len(cols)]
-    for prior in ("balanced", "real"):
+    for prior in ("balanced", "real", "real_guarded"):
         for m in METHODS:
             vals = [seed_values(rows, a, m, prior, ts, k) for ts, k, _ in cols]
             if not vals[0]:
