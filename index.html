@@ -283,7 +283,30 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
     <img src="results/figures/fig5_perceptron.png" alt="Line chart of the Perceptron training mistake rate over five epochs, falling from 0.45 to 0.34">
     <figcaption>Figure 6. Perceptron training mistakes per epoch (first-milestone run). The rate keeps falling slowly but never reaches zero.</figcaption>
   </figure>
-  <!-- ADD AFTER THE EXTRA RUNS FINISH: results/figures/fig7_learning_curve.png and results/figures/fig8_exclude_ch01.png, with one short paragraph each -->
+  <h3>How much training data is enough</h3>
+  <p>We reran Naive Bayes and the Perceptron with 10%, 25% and 50% of the training rows (seeds 170 to 172) and compared with the full training set (five seeds).</p>
+  <figure>
+    <img src="results/figures/fig7_learning_curve.png" alt="Line chart of macro-F1 against the share of training rows for Naive Bayes and the Perceptron on both test sets">
+    <figcaption>Figure 7. Macro-F1 against the share of training rows (balanced prior). Error bars are the standard deviation over seeds. The 10%, 25% and 50% points use three seeds; the 100% point is the five-seed mean.</figcaption>
+  </figure>
+  <p>Both methods keep improving. From 25% to 50% and from 50% to 100% of the training rows, each doubling adds about 1.3 to 1.9 points of balanced macro-F1 and 1.6 to 3.3 points of natural macro-F1, and the curves have not flattened. Using ten times more data (10% to 100%) adds 5.5 points of balanced macro-F1 for Naive Bayes and 5.1 for the Perceptron, and 8.1 and 5.6 points of natural macro-F1. The Naive Bayes error bars on the natural test are wide at 10% and 50%, so the natural-test curve is noisier than the balanced one. So the sample size limits our scores. We only tested up to our cap of 1,500 rows per chapter, so we cannot say where the gains stop.</p>
+
+  <h3>What chapter 01 costs</h3>
+  <p>Chapter 01 (live animals) has very few real rows and mostly unrelated goods under that label. We removed it from every split (training, validation and both test sets) and reran all three methods on seeds 170 to 172.</p>
+  <figure>
+    <img src="results/figures/fig8_exclude_ch01.png" alt="Bar charts of natural-test macro-F1 and accuracy for each method, with all chapters and with chapter 01 excluded">
+    <figcaption>Figure 8. Natural-test scores with all chapters (five seeds) and with chapter 01 excluded (three seeds), balanced prior. The table below compares the same three seeds.</figcaption>
+  </figure>
+  <div class="scroll"><table>
+    <caption>Change from removing chapter 01, in percentage points (same three seeds, balanced prior)</caption>
+    <thead><tr><th>Method</th><th></th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th></tr></thead>
+    <tbody>
+      <tr><td>Naive Bayes</td><td></td><td>+0.5</td><td>+0.4</td><td>+0.4</td><td>+0.1</td></tr>
+      <tr><td>Perceptron</td><td></td><td>+0.3</td><td>+0.3</td><td>+0.5</td><td>+0.4</td></tr>
+      <tr><td>k-NN</td><td></td><td>+1.0</td><td>+0.8</td><td>+2.8</td><td>+1.2</td></tr>
+    </tbody>
+  </table></div>
+  <p>For Naive Bayes and the Perceptron the change is about half a point or less, which is close to our tie threshold. k-NN gains more, but its seeds also vary the most. Part of every change is mechanical, because the test sets also lose their chapter-01 rows (200 of the 19,200 balanced test rows). So chapter-01 label noise is not what limits these methods most; the large, confusable chapters are.</p>
 </section>
 
 <section id="discussion">
@@ -297,22 +320,24 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   </ul>
   <h3>Limitations</h3>
   <ul>
-    <li><strong>Label noise.</strong> The labels are what importers declared. In chapter 01 we found mostly unrelated goods, so scores in that chapter are limited by the data, not the model.</li>
+    <li><strong>Label noise.</strong> The labels are what importers declared. In chapter 01 we found mostly unrelated goods, so scores in that chapter are limited by the data, not the model. Removing chapter 01 from every split changed Naive Bayes and Perceptron scores by about half a point or less, so this noise is not their main limit.</li>
     <li><strong>Training is not the real distribution.</strong> Accuracy on the natural and balanced tests differs by design; we report both.</li>
     <li><strong>Thin chapters.</strong> The natural test has four chapters with no rows and several with a single row, so macro-F1 there is noisy.</li>
     <li><strong>The guard tolerance of 0.04 is partly informed by test results.</strong> We chose it after seeing that two runs lost far more balanced-test macro-F1 than the others. The rule itself uses validation data only, but the value was not chosen blind.</li>
     <li><strong>Spread is about the training sample.</strong> The test sets are fixed across seeds, so the standard deviations do not include test-sample noise (about 0.7 points).</li>
+    <li><strong>Sample size.</strong> Scores were still rising at our cap of 1,500 rows per chapter (about 143,000 training rows), so a larger sample would probably score higher.</li>
+    <li><strong>Extra experiments use fewer seeds.</strong> The learning curve and the chapter-01 runs use three seeds, and the learning curve covers only Naive Bayes and the Perceptron.</li>
     <li><strong>k-NN tuning</strong> used 4,000 random validation rows, and the real and guarded priors were not run for k-NN.</li>
     <li><strong>The per-chapter and mistake-curve figures</strong> come from our first-milestone models, not the final setting.</li>
   </ul>
   <h3>Possible improvements</h3>
-  <p>Add a method that uses word order or sub-word features, so short and ambiguous descriptions have more to work with. Use other fields in the data, such as quantity or unit of measure, which can separate chapters that the text cannot. Clean or down-weight chapters with known label noise. Choose the prior strength with a larger natural validation sample.</p>
+  <p>Add a method that uses word order or sub-word features, so short and ambiguous descriptions have more to work with. Use other fields in the data, such as quantity or unit of measure, which can separate chapters that the text cannot. Clean or down-weight chapters with known label noise. Choose the prior strength with a larger natural validation sample. Raise the per-chapter cap, since the learning curve was still rising.</p>
 </section>
 
 <section id="conclusion">
   <h2>Conclusion</h2>
   <p>Three from-scratch methods can predict the HS chapter of a Philippine import from its description alone, reaching about 72% accuracy on a balanced test and about 55% on the natural mix for the best balanced-prior models, against about 1% for random guessing. The Perceptron is best when every chapter counts equally; Naive Bayes matches it on the natural test and ranks better in its top three; k-NN is last and the least stable.</p>
-  <p>The larger gain came from matching the model to the real chapter mix. A guarded prior correction raised natural accuracy to about 62 to 63% and natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 2 to 3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees.</p>
+  <p>The larger gain came from matching the model to the real chapter mix. A guarded prior correction raised natural accuracy to about 62 to 63% and natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 2 to 3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
 </section>
 
 <section id="references">

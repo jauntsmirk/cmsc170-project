@@ -40,7 +40,3 @@ This log follows the milestone reports. Each person can explain the files listed
 |---|---|---|
 | Joas | `--train-frac` and `--exclude` options, guarded prior rule and its tests (drafted with Claude, applied and run by Joas) | `run_seeds.py`, `_tune_prior` in `experiment.py`, `tests/test_prior_guard.py` |
 | Joas | README, project page and this task log (drafted with Claude) | `README.md`, `index.html` |
-
-## AI tool use
-
-Claude (Anthropic) was used to draft parts of the work, as listed under AI tool use on the project page. Every member must be able to explain every line of the code and the report.
