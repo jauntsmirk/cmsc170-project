@@ -68,7 +68,19 @@ Bureau of Customs import transactions, 2012 to 2025 (65,163,468 rows, 37 columns
 
 The data is about 12 GB, so it is **not** in this repository (`data/` is in `.gitignore`). Put one CSV per year in `data/raw/` as `2012.csv` ... `2025.csv`. The reader accepts both header formats (2012–2019 and 2020–2025) and uses only the columns common to both: the HS code, the goods description and the dutiable value.
 
-You can sample one file at a time, so you can download, sample and delete each raw file in turn.
+You can sample one file at a time, so you can download, sample and delete each raw file in turn. Only one big file (up to 1.8 GB) is then on disk at a time:
+
+```bash
+mkdir -p data/raw
+for y in $(seq 2012 2025); do
+  curl -L --fail -o data/raw/$y.csv \
+    "https://huggingface.co/datasets/bettergovph/open-customs-data/resolve/main/yearly/csv/$y.csv"
+  python scripts/sample_customs.py --years $y
+  rm data/raw/$y.csv
+done
+```
+
+On Windows PowerShell use `curl.exe` and `Remove-Item` instead. If a download fails partway, rerun the loop from that year; finished years are kept.
 
 ## Reproduce the results
 
@@ -119,7 +131,7 @@ The tests use tiny fake data. No download is needed.
 
 ## Testing without the real data
 
-`python scripts/make_synthetic.py` writes **fake** yearly files to `data/synthetic_raw/` so the whole pipeline can be tried quickly. Never report results from it.
+`python scripts/make_synthetic.py` writes **fake** yearly files to `data/synthetic_raw/` so the whole pipeline can be tried quickly. Never report results from it. Add `--years 2012-2025` if you want to try the real-prior runs too; they need every training year in the sampling log.
 
 ## Design notes
 

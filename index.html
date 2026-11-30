@@ -149,6 +149,7 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <p><strong>Size.</strong> 65,163,468 import transactions in 37 columns. After dropping rows with no usable HS code or description, 65,149,026 rows remain eligible, and 96 chapters appear in every year. We work from the per-year files, which range from 205 MB to 1.8 GB, and we only keep a sample.</p>
   <p><strong>Target.</strong> The HS chapter, the first two digits of the 11-digit HS code. The labels are the codes importers declared, so some label noise is expected. In a sample of 25 chapter-01 rows (live animals), only about 4 were real live animals; the rest were items such as grommets, printer parts and cables.</p>
   <p><strong>Features.</strong> The goods description text. Nothing else is used.</p>
+  <p><strong>Personal information.</strong> The dataset has no importer, consignee or company-name columns. Its only identifiers are a transaction id and an entry number, and our code never reads either of them.</p>
 
   <h3>Sampling</h3>
   <p>The raw files hold about 65 million rows and the chapters are very uneven: a few (machinery, plastics, textiles) have millions of rows and some have a few hundred. A plain uniform sample would show a model almost no rare chapters, so we keep two samples and evaluate on both. Each yearly file is read once, row by row, with reservoir sampling (Vitter&rsquo;s Algorithm R) and a fixed seed per year.</p>
@@ -345,7 +346,7 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
 <section id="conclusion">
   <h2>Conclusion</h2>
   <p>Three from-scratch methods can predict the HS chapter of a Philippine import from its description alone, reaching about 72% accuracy on a balanced test and about 55% on the natural mix for the best balanced-prior models, against about 1% for random guessing. The Perceptron is best when every chapter counts equally; Naive Bayes matches it on the natural test and ranks better in its top three; k-NN is last and the least stable.</p>
-  <p>The larger gain came from matching the model to the real chapter mix. A prior correction, with its strength chosen on 2022 data only, raised the natural accuracy of Naive Bayes and the Perceptron to about 62 to 63% and their natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was about 1 to 2 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
+  <p>The larger gain came from matching the model to the real chapter mix. A prior correction, with its strength chosen on 2022 data only, raised the natural accuracy of Naive Bayes and the Perceptron to about 62 to 63% and their natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 0.9 to 2.3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
 </section>
 
 <section id="references">
@@ -356,6 +357,9 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <p class="ref">World Customs Organization. <em>What is the Harmonized System (HS)?</em> wcoomd.org.</p>
   <p class="ref">Russell, S. J., &amp; Norvig, P. (2021). <em>Artificial Intelligence: A Modern Approach</em> (4th Global ed.). Pearson Education Limited.</p>
   <p class="ref">Vitter, J. S. (1985). Random sampling with a reservoir. <em>ACM Transactions on Mathematical Software, 11</em>(1), 37&ndash;57.</p>
+  <p class="ref">Freund, Y., &amp; Schapire, R. E. (1999). Large margin classification using the perceptron algorithm. <em>Machine Learning, 37</em>(3), 277&ndash;296. (Averaged perceptron.)</p>
+  <p class="ref">Daum&eacute; III, H. (2006). <em>Practical Structured Learning Techniques for Natural Language Processing</em> (PhD thesis). University of Southern California. (The averaging trick we use.)</p>
+  <p class="ref">Manning, C. D., Raghavan, P., &amp; Sch&uuml;tze, H. (2008). <em>Introduction to Information Retrieval.</em> Cambridge University Press. (tf-idf weighting, cosine similarity, Naive Bayes and k-NN for text.)</p>
   <p class="ref">CMSC 170 laboratory handouts on Naive Bayes with Laplace smoothing, k-nearest neighbors and the perceptron, and the lecture slides on spam filtering and linear classification, University of the Philippines Los Ba&ntilde;os.</p>
 
   <h3>AI tool use</h3>
