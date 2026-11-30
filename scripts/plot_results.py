@@ -12,7 +12,13 @@ Writes to results/figures/:
   fig6_tradeoff.png       balanced macro-F1 vs natural macro-F1 per seed, with prior strength
   fig7_learning_curve.png macro-F1 vs share of training rows (only if train_frac runs exist)
   fig8_exclude_ch01.png   all chapters vs chapter 01 excluded (only if those runs exist)
-and results/m3_comparison.md (mean +/- sample std table).
+and results/m3_comparison.md (mean +/- sample std table, every method, prior and prior rule
+that has results).
+
+Milestone 4: the Lab 06 k-NN (knn_euclid) is included when it has
+results. A method whose best sweep vocabulary differs from --vocab/--bigrams is shown with its
+own setting. Real-prior rows are shown per prior rule (natural_acc = Milestone 3, combined =
+Milestone 4, guarded = comparison only); figures 2 and 6 use --prior-rule (default: combined if those rows exist).
 
 Usage:
     python scripts/plot_results.py
@@ -30,9 +36,12 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.ticker import NullFormatter
 
-METHODS = ["naive_bayes", "perceptron", "knn"]
-NAME = {"naive_bayes": "Naive Bayes", "perceptron": "Perceptron", "knn": "k-NN"}
-COLOR = {"naive_bayes": "#1f77b4", "perceptron": "#d62728", "knn": "#2ca02c"}
+ALL_METHODS = ["naive_bayes", "perceptron", "knn", "knn_euclid"]
+METHODS = ALL_METHODS[:3]  # replaced in main() by the methods that have results
+NAME = {"naive_bayes": "Naive Bayes", "perceptron": "Perceptron", "knn": "k-NN",
+        "knn_euclid": "k-NN (Euclidean, majority)"}
+COLOR = {"naive_bayes": "#1f77b4", "perceptron": "#d62728", "knn": "#2ca02c",
+         "knn_euclid": "#8c564b"}
 TEST_NAME = {"test_bal": "Balanced test", "test_nat": "Natural test"}
 METRIC_NAME = {"accuracy": "Accuracy", "macro_f1": "Macro-F1"}
 
@@ -48,6 +57,10 @@ def sel(rows, **kw):
     for r in rows:
         r = dict(r)
         r["numbers"] = r.get("numbers") or "0"  # rows from before the column existed
+        if r.get("prior") == "real":  # real-prior rows from before the column used the M3 rule
+            r["prior_rule"] = r.get("prior_rule") or "natural_acc"
+        else:
+            r["prior_rule"] = ""
         if all(str(r.get(k)) == str(v) for k, v in kw.items()):
             out.append(r)
     return out
@@ -59,11 +72,35 @@ def ms(v):
     return float(v.mean()), (float(v.std(ddof=1)) if len(v) > 1 else 0.0)
 
 
-def seed_values(rows, a, method, prior, test_set, metric, exclude="", frac="1.0"):
+def feature_setting(rows, a, method):
+    """(vocab, bigrams) to show for a method: --vocab/--bigrams if it has seeds rows there,
+    otherwise the setting most of its seeds rows used (e.g. a method's own best sweep setting)."""
+    rs = sel(rows, phase="seeds", method=method, numbers="0")
+    if not rs or any(r["max_features"] == str(a.vocab) and r["bigrams"] == str(a.bigrams) for r in rs):
+        return str(a.vocab), str(a.bigrams)
+    counts = defaultdict(int)
+    for r in rs:
+        counts[(r["max_features"], r["bigrams"])] += 1
+    return max(counts, key=counts.get)
+
+
+def seed_values(rows, a, method, prior, test_set, metric, exclude="", frac="1.0", rule=None):
+    v, b = feature_setting(rows, a, method)
+    if prior == "real" and rule is None:
+        rule = a.prior_rule
     rs = sel(rows, phase="seeds", method=method, prior=prior, test_set=test_set, numbers="0",
-             exclude_chapters=exclude, train_frac=frac, max_features=a.vocab, bigrams=a.bigrams)
+             exclude_chapters=exclude, train_frac=frac, max_features=v, bigrams=b,
+             prior_rule=rule if prior == "real" else "")
     rs.sort(key=lambda r: int(r["seed"]))
     return [float(r[metric]) for r in rs if r.get(metric) not in (None, "")]
+
+
+def fit_ylim(ax, data, lo, hi):
+    """Keeps the usual range (lo, hi) but widens it if any value would be cut off."""
+    vals = [x for v in data.values() if v for x in v]
+    if vals:
+        lo, hi = min(lo, np.floor((min(vals) - 0.05) * 10) / 10), max(hi, np.ceil((max(vals) + 0.05) * 10) / 10)
+    ax.set_ylim(max(lo, 0), min(hi, 1.05))
 
 
 def grouped_bars(ax, groups, series, data, colors, labels, ylabel, title):
@@ -96,9 +133,9 @@ def fig_methods(rows, a, out):
         data = {(ts, m): seed_values(rows, a, m, "balanced", ts, metric)
                 for ts in TEST_NAME for m in METHODS}
         grouped_bars(ax, list(TEST_NAME), METHODS, data, COLOR, labels, title, title)
-        ax.set_ylim(0.3, 0.8)
+        fit_ylim(ax, data, 0.3, 0.8)
     axes[0].legend(fontsize=8)
-    fig.suptitle("Three methods, balanced prior (bars: mean ± std over seeds, dots: each seed)", fontsize=10)
+    fig.suptitle(f"{len(METHODS)} methods, balanced prior (bars: mean ± std over seeds, dots: each seed)", fontsize=10)
     fig.tight_layout()
     fig.savefig(out, dpi=160)
     plt.close(fig)
@@ -112,15 +149,12 @@ def fig_prior(rows, a, out):
     fig, axes = plt.subplots(2, 2, figsize=(10, 7))
     panels = [("test_nat", "accuracy"), ("test_nat", "macro_f1"), ("test_bal", "accuracy"), ("test_bal", "macro_f1")]
     colors = {"balanced": "#7f7f7f", "real": "#ff7f0e"}
-    if any(seed_values(rows, a, m, "real_guarded", "test_nat", "accuracy") for m in methods):
-        colors["real_guarded"] = "#9467bd"
-    labels = dict(NAME, balanced="Balanced prior", real="Real chapter prior",
-                  real_guarded="Real prior + balanced guard")
+    labels = dict(NAME, balanced="Balanced prior", real="Real chapter prior")
     for ax, (ts, metric) in zip(axes.ravel(), panels):
         data = {(m, p): seed_values(rows, a, m, p, ts, metric) for m in methods for p in colors}
         grouped_bars(ax, methods, list(colors), data, colors, labels, METRIC_NAME[metric],
                      f"{TEST_NAME[ts]}: {METRIC_NAME[metric]}")
-        ax.set_ylim(0.4, 0.8)
+        fit_ylim(ax, data, 0.4, 0.8)
     axes[0, 0].legend(fontsize=8)
     fig.suptitle("Effect of real chapter priors (dots: each seed)", fontsize=10)
     fig.tight_layout()
@@ -169,7 +203,8 @@ def fig_per_chapter(path, out, top=10):
     sup = np.array([int(r["test_nat_support"]) for r in rows])
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.5))
     ax = axes[0]
-    for m in METHODS:
+    m2 = [m for m in ("naive_bayes", "perceptron", "knn") if f"{m}_recall" in rows[0]]  # the M2 run has these
+    for m in m2:
         key = {"naive_bayes": "naive_bayes_recall", "perceptron": "perceptron_recall", "knn": "knn_recall"}[m]
         ax.scatter(sup, [float(r[key]) for r in rows], s=14, alpha=0.6, color=COLOR[m], label=NAME[m])
     for r in sorted(rows, key=lambda r: -int(r["test_nat_support"]))[:6]:
@@ -184,7 +219,7 @@ def fig_per_chapter(path, out, top=10):
     ax = axes[1]
     big = sorted(rows, key=lambda r: -int(r["test_nat_support"]))[:top]
     x = np.arange(len(big))
-    for j, m in enumerate(METHODS):
+    for j, m in enumerate(m2):
         ax.bar(x + (j - 1) * 0.27, [float(r[f"{m}_recall"]) for r in big], 0.27, color=COLOR[m], label=NAME[m])
     ax.set_xticks(x)
     ax.set_xticklabels([f"{r['chapter']}\n(n={r['test_nat_support']})" for r in big], fontsize=7)
@@ -219,20 +254,21 @@ def fig_perceptron(path, out):
 def fig_tradeoff(rows, a, out):
     fig, ax = plt.subplots(figsize=(7, 5.5))
     for m in METHODS:
-        for prior, mk in (("balanced", "o"), ("real", "^"), ("real_guarded", "D")):
+        for prior, mk in (("balanced", "o"), ("real", "^")):
+            v, b = feature_setting(rows, a, m)
             rs = {ts: {int(r["seed"]): r for r in sel(
                 rows, phase="seeds", method=m, prior=prior, test_set=ts, numbers="0", exclude_chapters="",
-                train_frac="1.0", max_features=a.vocab, bigrams=a.bigrams)} for ts in TEST_NAME}
+                train_frac="1.0", max_features=v, bigrams=b,
+                prior_rule=a.prior_rule if prior == "real" else "")} for ts in TEST_NAME}
             for s in sorted(set(rs["test_bal"]) & set(rs["test_nat"])):
                 x, y = float(rs["test_bal"][s]["macro_f1"]), float(rs["test_nat"][s]["macro_f1"])
                 ax.scatter(x, y, marker=mk, color=COLOR[m], s=40, alpha=0.85)
-                if prior != "balanced":
+                if prior == "real":
                     ax.annotate(rs["test_nat"][s]["prior_strength"], (x, y), fontsize=7,
                                 xytext=(4, 3), textcoords="offset points")
     h = [plt.Line2D([], [], color=COLOR[m], marker="s", ls="", label=NAME[m]) for m in METHODS]
     h += [plt.Line2D([], [], color="black", marker="o", ls="", label="balanced prior"),
-          plt.Line2D([], [], color="black", marker="^", ls="", label="real prior (label = strength)"),
-          plt.Line2D([], [], color="black", marker="D", ls="", label="real prior + guard (label = strength)")]
+          plt.Line2D([], [], color="black", marker="^", ls="", label="real prior (label = strength)")]
     ax.legend(handles=h, fontsize=8)
     ax.set_xlabel("Balanced-test macro-F1")
     ax.set_ylabel("Natural-test macro-F1")
@@ -283,7 +319,7 @@ def fig_exclude(rows, a, out):
         data = {(m, g): seed_values(rows, a, m, "balanced", ts, metric, exclude=g) for m in METHODS for g in groups}
         grouped_bars(ax, METHODS, groups, data, colors, labels, METRIC_NAME[metric],
                      f"{TEST_NAME[ts]}: {METRIC_NAME[metric]}")
-        ax.set_ylim(0.3, 0.7)
+        fit_ylim(ax, data, 0.3, 0.7)
     axes[0].legend(fontsize=8)
     fig.suptitle("What chapter 01 costs (the test sets also lose chapter 01 rows)", fontsize=10)
     fig.tight_layout()
@@ -296,11 +332,11 @@ def write_table(rows, a, path):
             ("test_nat", "accuracy", "Nat. acc"), ("test_nat", "macro_f1", "Nat. macro-F1"),
             ("test_nat", "top3", "Nat. top-3"), ("test_nat", "value_err", "Nat. value on wrong rows"),
             ("test_nat", "ch01_predicted", "Nat. predicted as ch. 01")]
-    lines = ["| Method | Prior | Seeds | " + " | ".join(c[2] for c in cols) + " |",
-             "|---|---|---|" + "---|" * len(cols)]
-    for prior in ("balanced", "real", "real_guarded"):
+    lines = ["| Method | Features | Prior | Seeds | " + " | ".join(c[2] for c in cols) + " |",
+             "|---|---|---|---|" + "---|" * len(cols)]
+    for prior, rule in (("balanced", ""), ("real", "natural_acc"), ("real", "guarded"), ("real", "combined")):
         for m in METHODS:
-            vals = [seed_values(rows, a, m, prior, ts, k) for ts, k, _ in cols]
+            vals = [seed_values(rows, a, m, prior, ts, k, rule=rule) for ts, k, _ in cols]
             if not vals[0]:
                 continue
             cells = []
@@ -312,7 +348,10 @@ def write_table(rows, a, path):
                     cells.append(f"{mean:.0f} ± {sd:.0f}")
                 else:
                     cells.append(f"{mean:.4f} ± {sd:.4f}")
-            lines.append(f"| {NAME[m]} | {prior} | {len(vals[0])} | " + " | ".join(cells) + " |")
+            v, b = feature_setting(rows, a, m)
+            label = prior + (f" ({rule} rule)" if rule else "")
+            lines.append(f"| {NAME[m]} | vocab {v}{' + bigrams' if b == '1' else ''} | {label} | "
+                         f"{len(vals[0])} | " + " | ".join(cells) + " |")
     with open(path, "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
@@ -323,10 +362,18 @@ def main():
     ap.add_argument("--results-dir", default="results")
     ap.add_argument("--vocab", default="40000")
     ap.add_argument("--bigrams", default="1")
+    ap.add_argument("--prior-rule", default=None, choices=["combined", "natural_acc", "guarded"],
+                    help="real-prior rule for figures 2 and 6 (default: combined if it has results)")
     a = ap.parse_args()
     fig_dir = os.path.join(a.results_dir, "figures")
     os.makedirs(fig_dir, exist_ok=True)
     rows = load(os.path.join(a.results_dir, "seeds.csv"))
+    global METHODS
+    METHODS = [m for m in ALL_METHODS if sel(rows, phase="seeds", method=m)] or ALL_METHODS[:3]
+    if a.prior_rule is None:
+        a.prior_rule = "combined" if sel(rows, phase="seeds", prior="real", prior_rule="combined") \
+            else "natural_acc"
+    print("methods:", ", ".join(METHODS), "| real-prior rule in figures:", a.prior_rule)
 
     fig_methods(rows, a, os.path.join(fig_dir, "fig1_methods.png"))
     fig_prior(rows, a, os.path.join(fig_dir, "fig2_prior.png"))

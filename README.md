@@ -3,7 +3,7 @@
 **Team Kramer** (CMSC 170: Introduction to Artificial Intelligence, UP Los Baños)
 Mark Justin Feliciano, Ivan Joas Managat, Jose Anrhed Pesimo
 
-Given the free-text goods description on a Philippine import declaration, predict its Harmonized System (HS) chapter, the first two digits of the tariff code (96 classes). We compare three methods written from scratch: **Naive Bayes with Laplace smoothing**, a **multi-class averaged Perceptron**, and **cosine k-NN**. We also test a correction for the real chapter mix.
+Given the free-text goods description on a Philippine import declaration, predict its Harmonized System (HS) chapter, the first two digits of the tariff code (96 classes). We compare three methods written from scratch: **Naive Bayes with Laplace smoothing**, a **multi-class averaged Perceptron**, and **cosine k-NN** (plus the Lab 06 version of k-NN, Euclidean distance with a majority vote, as a variant). We also test a correction for the real chapter mix.
 
 Project page: https://jauntsmirk.github.io/cmsc170-project/
 
@@ -35,7 +35,7 @@ tests/                 unit tests (no download needed)
 docs/                  milestone reports and sampling notes
 results/               result tables, figures and logs
 index.html             the GitHub Pages project page
-TASKLOG.md             contributions of each member
+docs/TASKLOG.md        contributions of each member
 ```
 
 ## Setup
@@ -85,9 +85,10 @@ python scripts/run_seeds.py --phase sweep --vocab 2000,5000,10000,20000,40000
 python scripts/run_seeds.py --phase sweep --vocab 20000,40000 --numbers 1 --methods nb,perceptron
 
 # 4. Comparison over seeds 170-174, each method with its best sweep setting
-python scripts/run_seeds.py --phase seeds                       # balanced prior
-python scripts/run_seeds.py --phase seeds --prior real          # real prior
-python scripts/run_seeds.py --phase seeds --prior real_guarded  # real prior with the balanced guard
+python scripts/run_seeds.py --phase seeds                                          # balanced prior
+python scripts/run_seeds.py --phase seeds --prior real                             # real prior, combined rule (final)
+python scripts/run_seeds.py --phase seeds --prior real --prior-rule natural_acc    # Milestone 3 rule
+python scripts/run_seeds.py --phase seeds --prior real --prior-rule guarded        # guarded rule (comparison only)
 
 # 5. Tables and figures
 python scripts/summarize_seeds.py    # results/seeds_summary.md
@@ -96,7 +97,9 @@ python scripts/plot_results.py       # results/figures/*.png, results/m3_compari
 
 Runs are saved to `results/seeds.csv` as they finish, and a rerun skips anything already there, so it is safe to stop and restart. For long runs: `nohup python scripts/run_seeds.py --phase seeds > results/seeds_run.log 2>&1 &`
 
-Approximate time on an Intel Core Ultra 9 185H with pip's NumPy: Naive Bayes and the Perceptron take 1 to 2 minutes per seed, k-NN about 17 minutes per seed (both test sets). Real-prior runs take longer.
+Approximate time on an Intel Core Ultra 9 185H with pip's NumPy: Naive Bayes and the Perceptron take 1 to 2 minutes per seed. k-NN took about 17 minutes per seed with the Milestone 3 search; the inverted-index search (Milestone 4) finds the same neighbours in under a minute. Real-prior runs take longer.
+
+All Milestone 4 runs in order: `bash scripts/run_m4.sh` (Linux/macOS) or `scripts/run_m4.ps1` (Windows).
 
 Extra experiments (seeds phase only):
 

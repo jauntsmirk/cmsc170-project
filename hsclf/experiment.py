@@ -12,14 +12,18 @@ noisy-chapter runs. It follows the same protocol as run_experiments.py:
   3. refit vocabulary + model on train + val, then evaluate on both test sets
 
 prior="real" adds one step between 2 and 3: the strength of the real chapter
-prior (see adjust_for_prior in models.py) is chosen by accuracy on the 2022
-natural sample (natural_sample.csv), so the test sets are still never used to
-choose anything. numbers=True keeps "220v"-style tokens (see text.tokenize).
+prior (see adjust_for_prior in models.py) is chosen on 2022 data only, so the
+test sets are still never used to choose anything. prior_rule decides how:
+  "natural_acc" (Milestone 3): best accuracy on the 2022 natural sample
+  "combined"    (Milestone 4 default): best average of that accuracy and the
+                macro-F1 on the balanced 2022 validation set, so the choice also
+                sees what the prior costs on rare chapters
+  "guarded"     (Milestone 4, comparison only): best natural accuracy among the
+                strengths that cost at most GUARD_TOLERANCE balanced-validation macro-F1.
+                Its tolerance was set after seeing Milestone 3 test results, so it is
+                reported as a comparison, not as the final method.
 
-prior="real_guarded" is the same, with one extra rule: a strength is allowed only
-if it costs at most GUARD_TOLERANCE of macro-F1 on the balanced 2022 validation
-set, compared with strength 0. This stops the natural-sample accuracy from picking
-a strength that wrecks balanced performance (see _tune_prior).
+numbers=True keeps "220v"-style tokens (see text.tokenize).
 
 With seed 170 and default settings, train and val are row-for-row the same as
 data/processed/train.csv and val.csv (the Milestone 2 splits).
@@ -47,19 +51,22 @@ GRIDS = {
     "naive_bayes": [0.01, 0.1, 0.5, 1.0], # alpha (0.5 wins, inside the grid)
     "perceptron": [2, 3, 5, 10], # epochs (Milestone 2 tried only 5 and 10)
     "knn": [1, 5, 15, 30, 50], # k (Milestone 2 stopped at 15, which kept winning)
+    "knn_euclid": [1, 5, 15, 30, 50], # k, Lab 06 version: Euclidean distance, majority vote
 }
-FEATURES = {"naive_bayes": "count", "perceptron": "tfidf", "knn": "tfidf"}
+FEATURES = {"naive_bayes": "count", "perceptron": "tfidf", "knn": "tfidf", "knn_euclid": "binary"}
+KNN_METHODS = ("knn", "knn_euclid")
 KNN_VAL_LIMIT = 4000  # random validation rows used to tune k-NN (speed)
 # prior="real": strengths tried on the 2022 natural sample. 0 = balanced (no correction),
 # 1 = full Bayes correction. Larger values are there for the Perceptron, whose scores are
 # not log-probabilities, so its right strength is not known in advance.
 PRIOR_GRID = [0, 0.25, 0.5, 1, 2, 4]
-PRIORS = ("balanced", "real", "real_guarded")
-REAL_PRIORS = ("real", "real_guarded")
-# prior="real_guarded": largest drop in balanced-validation macro-F1 (against strength 0)
-# that a strength may cost. 0.04 was set after seeing that two Milestone 3 picks lost about
-# 0.06 and 0.12 on the balanced test while the normal picks lost about 0.02 to 0.03, so it is
-# partly informed by test results. State that in the report.
+PRIORS = ("balanced", "real")
+PRIOR_RULES = ("natural_acc", "combined", "guarded")
+# prior_rule="guarded" (Ivan's rule): largest drop in balanced-validation macro-F1 (against
+# strength 0) that a strength may cost. 0.04 was set after seeing that two Milestone 3 picks
+# lost about 0.06 and 0.12 on the balanced test while the normal picks lost about 0.02 to
+# 0.03, so it is partly informed by test results. That is why "combined", which uses 2022
+# data only, is the final rule and "guarded" is reported as a comparison.
 GUARD_TOLERANCE = 0.04
 
 _DATA = {}  # loaded CSVs, kept between calls so files are read only once
@@ -80,7 +87,7 @@ def load_data(pool_dir="data/pool", processed_dir="data/processed"):
 
 def load_prior_data(pool_dir="data/pool"):
     """
-    Extra files for the real priors (read once, only when needed):
+    Extra files for prior="real" (read once, only when needed):
       nat  natural_sample.csv: the 2022 rows are used to choose the prior strength
       log  sampling_log.json: the true row count of every chapter in every year
     """
@@ -150,24 +157,37 @@ def _make(method, param, C, seed, prior):
         return Perceptron(C, epochs=param, averaged=True, seed=seed)
     if method == "knn":
         return KNN(C, k=param)
+    if method == "knn_euclid":
+        return KNN(C, k=param, metric="euclid", weighted=False)
     raise ValueError("unknown method: " + method)
+
+
+def _votes(method):
+    """k-NN scores are vote totals (prior multiplies them); the others are log-scale (prior adds)."""
+    return method in KNN_METHODS
+
+
+def _subset(X, y, seed, limit):
+    """A seeded random subset of rows (used to keep k-NN tuning affordable)."""
+    if limit and limit < len(y):
+        idx = np.sort(np.random.RandomState(seed).choice(len(y), limit, replace=False))
+        return X.take_rows(idx), y[idx]
+    return X, y
 
 
 def _tune(method, Xtr, ytr, Xv, yv, C, seed, prior):
     """Returns (best_param, best_val_macro_f1, all scores) by macro-F1 on validation."""
     scores = {}
-    if method == "knn":
-        if KNN_VAL_LIMIT and KNN_VAL_LIMIT < len(yv):
-            iv = np.sort(np.random.RandomState(seed).choice(len(yv), KNN_VAL_LIMIT, replace=False))
-            Xv, yv = Xv.take_rows(iv), yv[iv]
+    if method in KNN_METHODS:
+        Xv, yv = _subset(Xv, yv, seed, KNN_VAL_LIMIT)
         # one neighbour search with the largest k, then every smaller k is a slice of it
-        kmax = max(GRIDS["knn"])
-        model = KNN(C, k=kmax).fit(Xtr, ytr)
+        kmax = max(GRIDS[method])
+        model = _make(method, kmax, C, seed, prior).fit(Xtr, ytr)
         sims, labels = model.neighbours(Xv, kmax)
-        for k in GRIDS["knn"]:
+        for k in GRIDS[method]:
             pred = model.scores_from_neighbours(sims, labels, k).argmax(1)
             scores[k] = macro_f1(evaluate(yv, pred, C)[1])
-            log(f"  [knn] k={k} val macro-F1={scores[k]:.4f}")
+            log(f"  [{method}] k={k} val macro-F1={scores[k]:.4f}")
     else:
         for p in GRIDS[method]:
             model = _make(method, p, C, seed, prior).fit(Xtr, ytr)
@@ -177,48 +197,54 @@ def _tune(method, Xtr, ytr, Xv, yv, C, seed, prior):
     return best, scores[best], scores
 
 
-def _tune_prior(method, model, Xn, yn, C, log_ratio, seed, guard=None):
+def _tune_prior(method, model, Xn, yn, Xv, yv, C, log_ratio, seed, rule="combined"):
     """
-    Chooses the prior strength by ACCURACY on the 2022 natural sample (real chapter mix).
-    Accuracy, not macro-F1, because the prior is meant for traffic with the real mix,
-    and macro-F1 deliberately ignores how common each chapter is.
-    `model` is already trained on the training rows. Returns (best_strength, all accuracies).
-
-    guard=(Xv, yv): the balanced validation set (prior="real_guarded"). A strength is then
-    allowed only if its macro-F1 on that set is at least (macro-F1 at strength 0) minus
-    GUARD_TOLERANCE. Strength 0 always passes, so something is always allowed. The best
-    accuracy among the allowed strengths wins; a tie keeps the weaker strength.
+    Chooses the prior strength on 2022 data only. `model` is trained on the training rows.
+      Xn, yn  the 2022 natural sample (real chapter mix)
+      Xv, yv  the balanced 2022 validation set
+    rule="natural_acc" (Milestone 3): best accuracy on the natural sample. It cannot see what
+        the prior costs on rare chapters, and in Milestone 3 it picked different strengths on
+        different seeds (Perceptron seed 172 picked a strength that was worse on both tests).
+    rule="combined" (Milestone 4): best average of natural accuracy and balanced macro-F1,
+        both from 2022. A strength now has to help real traffic without wrecking rare chapters.
+    rule="guarded" (comparison): best natural accuracy among the strengths whose balanced
+        macro-F1 is at least (macro-F1 at strength 0) - GUARD_TOLERANCE. Strength 0 always
+        passes, so something is always allowed.
+    Ties keep the weaker strength. Returns (best_strength, {strength: (nat_acc, bal_f1, score)}).
     """
-    votes = method == "knn"
-    if votes and KNN_VAL_LIMIT and KNN_VAL_LIMIT < len(yn):
-        idx = np.sort(np.random.RandomState(seed).choice(len(yn), KNN_VAL_LIMIT, replace=False))
-        Xn, yn = Xn.take_rows(idx), yn[idx]
-    base = model.scores(Xn)  # scored once; every strength reuses it
-    accs = {}
+    if rule not in PRIOR_RULES:
+        raise ValueError("unknown prior rule: %r (use one of %s)" % (rule, PRIOR_RULES))
+    if method in KNN_METHODS:
+        Xn, yn = _subset(Xn, yn, seed, KNN_VAL_LIMIT)
+        Xv, yv = _subset(Xv, yv, seed, KNN_VAL_LIMIT)
+    base_n = model.scores(Xn)  # scored once; every strength reuses them
+    uses_val = rule in ("combined", "guarded")
+    base_v = model.scores(Xv) if uses_val else None
+    table = {}
     for st in PRIOR_GRID:
-        pred = adjust_for_prior(base, log_ratio, st, votes=votes).argmax(1)
-        accs[st] = float(np.mean(pred == yn))
-        log(f"  [{method}] prior strength={st} natural-2022 accuracy={accs[st]:.4f}")
+        acc = float(np.mean(adjust_for_prior(base_n, log_ratio, st, votes=_votes(method)).argmax(1) == yn))
+        f1 = ""
+        score = acc
+        if uses_val:
+            pv = adjust_for_prior(base_v, log_ratio, st, votes=_votes(method)).argmax(1)
+            f1 = macro_f1(evaluate(yv, pv, C)[1])
+        if rule == "combined":
+            score = (acc + f1) / 2
+        table[st] = (acc, f1, score)
+        log(f"  [{method}] prior strength={st} natural-2022 acc={acc:.4f}"
+            + (f" balanced-val macro-F1={f1:.4f}" if uses_val else "")
+            + (f" score={score:.4f}" if rule == "combined" else ""))
     allowed = list(PRIOR_GRID)
-    if guard is not None:
-        Xv, yv = guard
-        if votes and KNN_VAL_LIMIT and KNN_VAL_LIMIT < len(yv):
-            iv = np.sort(np.random.RandomState(seed + 1).choice(len(yv), KNN_VAL_LIMIT, replace=False))
-            Xv, yv = Xv.take_rows(iv), yv[iv]
-        vbase = model.scores(Xv)
-        f1s = {}
-        for st in PRIOR_GRID:
-            pred = adjust_for_prior(vbase, log_ratio, st, votes=votes).argmax(1)
-            f1s[st] = macro_f1(evaluate(yv, pred, C)[1])
-            log(f"  [{method}] prior strength={st} balanced-val macro-F1={f1s[st]:.4f}")
-        allowed = [st for st in PRIOR_GRID if f1s[st] >= f1s[0] - GUARD_TOLERANCE]
+    if rule == "guarded":
+        allowed = [st for st in PRIOR_GRID if table[st][1] >= table[0][1] - GUARD_TOLERANCE]
         log(f"  [{method}] strengths allowed by the guard: {allowed}")
-    best = max(allowed, key=accs.get)  # first one wins a tie, so ties keep the weaker prior
-    return best, accs
+    best = max(allowed, key=lambda st: table[st][2])  # first one wins a tie: the weaker prior
+    return best, table
 
 
 def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
-            exclude_chapters=(), train_frac=1.0, phase="seeds", numbers=False):
+            exclude_chapters=(), train_frac=1.0, phase="seeds", numbers=False,
+            prior_rule="combined"):
     """
     Runs one method once and returns a list of result rows (dicts).
 
@@ -226,12 +252,15 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
                    Used to choose vocabulary size and bigrams without touching test.
                    The prior is not used here (validation is balanced).
     phase="seeds": full protocol, returns one row per test set (test_bal, test_nat).
-    prior="real":  real chapter priors, strength chosen on the 2022 natural sample.
-    prior="real_guarded": the same, with the balanced-validation guard (see _tune_prior).
+    prior="real":  real chapter priors, strength chosen on 2022 data by prior_rule
+                   ("combined", "natural_acc" or "guarded", see _tune_prior). Ignored for "balanced".
     numbers=True:  keep "220v"-style tokens (see text.tokenize).
     """
     if prior not in PRIORS:
         raise ValueError("unknown prior: %r (use one of %s)" % (prior, PRIORS))
+    if prior == "real" and prior_rule not in PRIOR_RULES:
+        raise ValueError("unknown prior rule: %r (use one of %s)" % (prior_rule, PRIOR_RULES))
+    rule = prior_rule if prior == "real" else ""
     t0 = time.time()
     log(f"[{method}] seed={seed} vocab={max_features} bigrams={bigrams} numbers={numbers} "
         f"prior={prior} phase={phase}: start")
@@ -247,7 +276,7 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
     base = {"phase": phase, "method": method, "seed": seed, "max_features": max_features,
             "bigrams": int(bigrams), "numbers": int(numbers), "prior": prior,
             "exclude_chapters": " ".join(sorted(exclude_chapters)), "train_frac": train_frac,
-            "prior_strength": ""}
+            "prior_strength": "", "prior_rule": rule}
 
     # 1-2. vocabulary on train only, tune on validation
     vec = Vectorizer(mode=mode, max_features=max_features, bigrams=bigrams, numbers=numbers)
@@ -261,10 +290,10 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
                    seconds=round(time.time() - t0, 1))
         return [row]
 
-    # 2b. real priors: choose the prior strength on the 2022 natural sample.
+    # 2b. prior="real": choose the prior strength on the 2022 natural sample.
     #     Real shares come from the full-file counts of the TRAINING years only.
     strength = 0
-    if prior in REAL_PRIORS:
+    if prior == "real":
         nat, log_data = load_prior_data()
         ex = set(exclude_chapters)
         val_nat = [r for r in nat if int(r["year"]) in VAL_YEARS
@@ -272,10 +301,9 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
         ratio_tr = prior_log_ratio(real_chapter_counts(log_data, TRAIN_YEARS, chapters),
                                    np.bincount(y(train), minlength=C))
         m_tr = _make(method, best, C, seed, prior).fit(Xtr, y(train))
-        log(f"[{method}] choosing prior strength on {len(val_nat):,} natural 2022 rows...")
-        guard = (Xv, y(val)) if prior == "real_guarded" else None
+        log(f"[{method}] choosing prior strength ({rule}) on {len(val_nat):,} natural 2022 rows...")
         strength, _ = _tune_prior(method, m_tr, vec.transform(_texts(val_nat)), y(val_nat),
-                                  C, ratio_tr, seed, guard=guard)
+                                  Xv, y(val), C, ratio_tr, seed, rule)
         base["prior_strength"] = strength
 
     # 3. refit vocabulary and model on train + val, evaluate both test sets
@@ -284,14 +312,14 @@ def run_one(method, seed, max_features=5000, bigrams=False, prior="balanced",
     vec = Vectorizer(mode=mode, max_features=max_features, bigrams=bigrams, numbers=numbers)
     Xtv = vec.fit_transform(_texts(trval))
     model = _make(method, best, C, seed, prior).fit(Xtv, y(trval))
-    if prior in REAL_PRIORS:  # the refit also sees 2022, so its real shares include 2022 (never test years)
+    if prior == "real":  # the refit also sees 2022, so its real shares include 2022 (never test years)
         ratio = prior_log_ratio(real_chapter_counts(log_data, TRAIN_YEARS | VAL_YEARS, chapters),
                                 np.bincount(y(trval), minlength=C))
     rows = []
     for name, test_rows in tests.items():
         s = model.scores(vec.transform(_texts(test_rows)))
-        if prior in REAL_PRIORS:
-            s = adjust_for_prior(s, ratio, strength, votes=(method == "knn"))
+        if prior == "real":
+            s = adjust_for_prior(s, ratio, strength, votes=_votes(method))
         pred = s.argmax(1)
         m, _ = evaluate(y(test_rows), pred, C, scores=s, value=_values(test_rows))
         rows.append(dict(base, best_param=best, test_set=name,

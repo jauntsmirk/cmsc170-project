@@ -131,3 +131,48 @@ first time new rows are appended (old rows get `numbers=0`); existing values are
 With the default settings (`--prior balanced --numbers 0`) results are identical to before.
 
 Tests: `tests/test_priors_numbers.py` (fake data, no download needed).
+
+## Milestone 4 additions
+
+Run everything in order with `bash scripts/run_m4.sh` (Linux/macOS) or `scripts/run_m4.ps1` (Windows).
+
+### Fast k-NN search (same results)
+`KNN.neighbours` now uses an inverted index: for every word, the training rows that contain it
+and the word's weight there. A query reads only its own words' lists and adds up the products
+with `np.bincount`; rows sharing no word score 0, exactly as the full dot product gives them.
+So the neighbours and votes are the same as the Milestone 3 dense search (`search="dense"`, kept
+for tests), but most of the multiplications (by zero) are skipped. On synthetic data of our size
+one k-NN run went from minutes to about 30 seconds.
+
+**Ties.** Many descriptions are exact duplicates, so many training rows have exactly the same
+similarity to a query. Milestone 3 broke those ties arbitrarily (`argpartition`), so the two
+searches could pick different rows: on 3,000 real validation rows, 11% got a different set of 15
+neighbours and 1.5% a different prediction. Both searches now use one rule, `top_k_rows` in
+`hsclf/models.py`: equal similarities (compared to 9 decimals) go to the LOWER training row.
+On the same 3,000 rows the two searches then return identical neighbours for every k
+(`tests/test_m4.py` checks this on data full of duplicates). The cosine k-NN rows made with the
+old search were moved to `results/archive_knn_m3_dense_search.csv` and rerun with the new code.
+
+### Lab 06 k-NN (`--methods knn_euclid`)
+Euclidean distance on binary word vectors with a plain majority vote, as in Lab 06 and as
+promised in the Milestone 1 proposal. It counts as a variant of k-NN, not a fourth method.
+
+### Decision Tree: dropped
+The proposal listed a Decision Tree as an optional fourth method. It was implemented on the `m4`
+branch but left out of the final comparison: the spec asks for at least three methods, and we
+chose to compare three thoroughly (tuning, five seeds, feature sweep, priors) rather than four.
+
+### Stable prior strength (`--prior-rule combined`, the new default)
+Milestone 3 chose the strength by natural-2022 accuracy alone, which cannot see the cost on
+rare chapters, and picked different strengths on different seeds. The combined rule picks the
+strength with the best average of natural-2022 accuracy and balanced-2022-validation macro-F1.
+Both come from 2022, so the test sets are still untouched. `--prior-rule natural_acc` keeps the
+old rule. The rule is saved in the new `prior_rule` column; old real-prior rows are upgraded to
+`natural_acc`, the rule they were made with.
+
+### Guarded rule (`--prior-rule guarded`, comparison only)
+Ivan's rule from the `priors-and-numbers` branch: best natural-2022 accuracy among the strengths
+that cost at most 0.04 balanced-validation macro-F1 (`GUARD_TOLERANCE`). It works, but 0.04 was
+chosen after seeing Milestone 3 test results, so it is reported as a comparison and "combined"
+(2022 data only) is the final rule. Its rows were made as `prior=real_guarded` and are stored as
+`prior=real`, `prior_rule=guarded`.

@@ -22,8 +22,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 METRICS = [("accuracy", "Accuracy"), ("macro_f1", "Macro-F1"), ("top3", "Top-3 acc."),
            ("value_err", "Value on wrong rows"), ("ch01_predicted", "Predicted as ch. 01")]
-CONFIG = ["method", "max_features", "bigrams", "prior", "exclude_chapters", "train_frac", "numbers"]
+CONFIG = ["method", "max_features", "bigrams", "prior", "exclude_chapters", "train_frac", "numbers",
+          "prior_rule"]
 DEFAULTS = {"numbers": "0"}  # value for rows made before that column existed
+
+
+def _value(r, c):
+    if c == "prior_rule":  # real-prior rows from before the column used the Milestone 3 rule
+        return (r.get("prior_rule") or "natural_acc") if r["prior"] == "real" else ""
+    return r.get(c) or DEFAULTS.get(c, "")
 
 
 def mean_std(values):
@@ -46,7 +53,7 @@ def summarize(rows):
     groups = defaultdict(list)
     for r in rows:
         if r["phase"] == "seeds":
-            groups[tuple(r.get(c) or DEFAULTS.get(c, "") for c in CONFIG) + (r["test_set"],)].append(r)
+            groups[tuple(_value(r, c) for c in CONFIG) + (r["test_set"],)].append(r)
     out = {}
     for key, rs in groups.items():
         s = {"n": len(rs), "seeds": sorted(int(r["seed"]) for r in rs),
@@ -82,7 +89,8 @@ def main():
         for k in keys:
             s = summary[k]
             cells = [fmt(m, *s[m]) for m, _ in METRICS]
-            prior = k[3] + (f" (strength {', '.join(s['strengths'])})" if s["strengths"] else "")
+            prior = k[3] + (f", {k[7]} rule" if k[7] else "") \
+                + (f" (strength {', '.join(s['strengths'])})" if s["strengths"] else "")
             lines.append(f"| {k[0]} | {k[1]} | {'yes' if k[2] == '1' else 'no'} | "
                          f"{'yes' if k[6] == '1' else 'no'} | {prior} | {k[4] or '-'} | "
                          f"{k[5]} | {s['n']} | " + " | ".join(cells) + " |")

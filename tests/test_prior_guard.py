@@ -1,5 +1,5 @@
 """
-Tests for prior="real_guarded" (experiment._tune_prior with a guard).
+Tests for prior_rule="guarded" (experiment._tune_prior), Ivan's comparison rule.
 Hand-made score arrays, so no data and no real models are needed.
 """
 import os
@@ -30,25 +30,25 @@ class TestPriorGuard(unittest.TestCase):
         self.yv = np.array([0] * 50 + [1] * 50)
 
     def test_without_guard_the_strongest_prior_wins(self):
-        best, accs = experiment._tune_prior("naive_bayes", Scores(), self.Xn, self.yn, 2, self.lr, 170)
+        best, table = experiment._tune_prior("naive_bayes", Scores(), self.Xn, self.yn, self.Xv, self.yv,
+                                             2, self.lr, 170, "natural_acc")
         self.assertEqual(best, 2)  # accuracy 1.0 at strength 2 and 4, tie keeps the weaker
-        self.assertAlmostEqual(accs[2], 1.0)
+        self.assertAlmostEqual(table[2][0], 1.0)
 
     def test_guard_blocks_strengths_that_wreck_balanced_validation(self):
-        best, _ = experiment._tune_prior("naive_bayes", Scores(), self.Xn, self.yn, 2, self.lr, 170,
-                                         guard=(self.Xv, self.yv))
+        best, _ = experiment._tune_prior("naive_bayes", Scores(), self.Xn, self.yn, self.Xv, self.yv,
+                                         2, self.lr, 170, "guarded")
         self.assertEqual(best, 0.25)  # 1, 2 and 4 are blocked; 0.25 and 0.5 tie on accuracy
 
     def test_guard_never_blocks_strength_zero(self):
         # every non-zero strength already loses the chapter-1 validation rows, so only 0 is left
         Xv = np.array([[3.0, 0.0]] * 50 + [[0.0, 0.3]] * 50)
-        best, _ = experiment._tune_prior("naive_bayes", Scores(), self.Xn, self.yn, 2, self.lr, 170,
-                                         guard=(Xv, np.array([0] * 50 + [1] * 50)))
+        best, _ = experiment._tune_prior("naive_bayes", Scores(), self.Xn, self.yn, Xv,
+                                         np.array([0] * 50 + [1] * 50), 2, self.lr, 170, "guarded")
         self.assertEqual(best, 0)
 
-    def test_new_prior_name_accepted(self):
-        self.assertIn("real_guarded", experiment.PRIORS)
-        self.assertIn("real_guarded", experiment.REAL_PRIORS)
+    def test_guarded_is_a_prior_rule(self):
+        self.assertIn("guarded", experiment.PRIOR_RULES)
 
 
 if __name__ == "__main__":

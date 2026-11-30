@@ -22,14 +22,22 @@ Milestone 4 experiments (seeds phase only; the sweep never uses them):
     python3 scripts/run_seeds.py --phase seeds --train-frac 0.25 --methods nb,perceptron --seeds 170-172
     python3 scripts/run_seeds.py --phase seeds --exclude 01 --seeds 170-172
     python3 scripts/run_seeds.py --phase seeds --methods knn --prior real --seeds 170
-    python3 scripts/run_seeds.py --phase seeds --prior real_guarded --methods nb,perceptron   # guarded prior strength
 
 --train-frac keeps that share of the training rows. --exclude drops the listed chapters
 from every split (train, validation and both test sets). The feature setting still comes
 from the full-data sweep.
 
-An older results CSV without the "numbers" and "prior_strength" columns is upgraded
-in place the first time new rows are added (old rows get numbers=0).
+Milestone 4 additions:
+    --methods knn_euclid           the Lab 06 k-NN (Euclidean distance on binary words, majority vote)
+    --prior real --prior-rule combined     (default) strength chosen on 2022 natural accuracy AND
+                                           balanced-validation macro-F1
+    --prior real --prior-rule natural_acc  the Milestone 3 rule (natural accuracy only)
+    --prior real --prior-rule guarded      comparison only: natural accuracy, but a strength may not
+                                           cost more than 0.04 balanced-validation macro-F1
+
+An older results CSV without the "numbers", "prior_strength" or "prior_rule" columns is
+upgraded in place the first time new rows are added (old rows get numbers=0, and old
+real-prior rows get prior_rule=natural_acc, the rule they were made with).
 """
 import argparse
 import csv
@@ -42,17 +50,25 @@ from hsclf.experiment import log, run_one
 from hsclf.split import parse_years
 
 FIELDS = ["phase", "method", "seed", "max_features", "bigrams", "numbers", "prior", "exclude_chapters",
-          "train_frac", "best_param", "prior_strength", "test_set", "accuracy", "macro_f1", "weighted_f1",
+          "train_frac", "best_param", "prior_strength", "prior_rule", "test_set", "accuracy", "macro_f1", "weighted_f1",
           "top3", "value_err", "ch01_predicted", "seconds"]
-METHOD_NAMES = {"nb": "naive_bayes", "perceptron": "perceptron", "knn": "knn"}
+METHOD_NAMES = {"nb": "naive_bayes", "perceptron": "perceptron", "knn": "knn", "knn_euclid": "knn_euclid"}
 EXPECTED_TEST_SETS = {"sweep": {"val"}, "seeds": {"test_bal", "test_nat"}}
+
+
+def prior_rule_of(r):
+    """The rule a row was made with. Real-prior rows from before the column existed used
+    natural_acc (the Milestone 3 rule); balanced rows have no rule."""
+    if r["prior"] != "real":
+        return ""
+    return r.get("prior_rule") or "natural_acc"
 
 
 def run_key(r):
     """Identifies one run: same key = same settings, so it does not need to run again."""
     return (r["phase"], r["method"], str(r["seed"]), str(r["max_features"]), str(int(r["bigrams"])),
             str(int(r.get("numbers") or 0)),  # rows from before the numbers option count as 0
-            r["prior"], r["exclude_chapters"], str(float(r["train_frac"])))
+            r["prior"], prior_rule_of(r), r["exclude_chapters"], str(float(r["train_frac"])))
 
 
 def read_rows(path):
@@ -71,7 +87,8 @@ def upgrade_csv(path):
         return
     old = read_rows(path)
     for r in old:
-        r.setdefault("numbers", "0")
+        r["numbers"] = r.get("numbers") or "0"
+        r["prior_rule"] = prior_rule_of(r)
     with open(path, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=FIELDS, restval="", extrasaction="ignore")
         w.writeheader()
@@ -121,9 +138,10 @@ def main():
     ap.add_argument("--seeds", default="170-174", help="seeds phase only, e.g. 170-174 or 170,171")
     ap.add_argument("--vocab", default="2000,5000,10000", help="sweep phase: vocabulary sizes to try")
     ap.add_argument("--bigrams", default="0,1", help="sweep phase: 0 = words only, 1 = words + bigrams")
-    ap.add_argument("--prior", choices=["balanced", "real", "real_guarded"], default="balanced",
-                    help="seeds phase: real = real chapter priors, strength chosen on the 2022 natural sample; "
-                         "real_guarded = same, but a strength may not cost more than 0.04 balanced-validation macro-F1")
+    ap.add_argument("--prior", choices=["balanced", "real"], default="balanced",
+                    help="seeds phase: real = real chapter priors, strength chosen on the 2022 natural sample")
+    ap.add_argument("--prior-rule", choices=["combined", "natural_acc", "guarded"], default="combined",
+                    help="how the real-prior strength is chosen on 2022 data (see hsclf/experiment.py)")
     ap.add_argument("--numbers", type=int, choices=[0, 1], default=0,
                     help="1 = keep number+unit tokens such as 220v (text.tokenize)")
     ap.add_argument("--train-frac", type=float, default=1.0,
@@ -176,14 +194,14 @@ def main():
     for i, (m, s, v, b) in enumerate(plan, 1):
         prior = a.prior if a.phase == "seeds" else "balanced"  # the sweep never uses the prior
         key = run_key({"phase": a.phase, "method": m, "seed": s, "max_features": v, "bigrams": b,
-                       "numbers": a.numbers, "prior": prior, "exclude_chapters": " ".join(exclude),
+                       "numbers": a.numbers, "prior": prior, "prior_rule": a.prior_rule, "exclude_chapters": " ".join(exclude),
                        "train_frac": train_frac})
         if key in done:
             log(f"run {i}/{len(plan)}: {m} seed={s} vocab={v} bigrams={b} already done, skipping")
             continue
         log(f"===== run {i}/{len(plan)}: {m} seed={s} vocab={v} bigrams={b} =====")
         out = run_one(m, s, max_features=v, bigrams=bool(b), phase=a.phase,
-                      prior=prior, numbers=bool(a.numbers),
+                      prior=prior, numbers=bool(a.numbers), prior_rule=a.prior_rule,
                       exclude_chapters=exclude, train_frac=train_frac)
         append_rows(a.out, out)  # saved immediately, so a crash loses at most this run
         for r in out:
