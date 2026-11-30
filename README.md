@@ -25,15 +25,16 @@ hsclf/                 the library
 scripts/
   sample_customs.py    step 1: sample the raw yearly files
   build_dataset.py     step 2: build train, validation and test sets
-  run_experiments.py   first-milestone single run (seed 170)
+  run_experiments.py   Milestone 2 single run (seed 170)
   run_seeds.py         sweep and multi-seed comparison, saved to results/seeds.csv
   summarize_seeds.py   mean and std table, results/seeds_summary.md
   plot_results.py      figures in results/figures/ and results/m3_comparison.md
   show_errors.py       example misclassified descriptions
   make_synthetic.py    FAKE data for testing the pipeline only
+  run_m4.sh            all Milestone 4 runs in order (run_m4.ps1 on Windows)
 tests/                 unit tests (no download needed)
 docs/                  milestone reports and sampling notes
-results/               result tables, figures and logs
+results/               result tables and figures
 index.html             the GitHub Pages project page
 docs/TASKLOG.md        contributions of each member
 ```

@@ -217,7 +217,7 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
 <section id="results">
   <h2>Results</h2>
 
-  <h3>Three methods, balanced prior</h3>
+  <h3>Three methods and the Lab 06 k-NN variant, balanced prior</h3>
   <div class="scroll"><table>
     <caption>Mean &plusmn; sample standard deviation over 5 seeds</caption>
     <thead><tr><th>Method</th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th><th>Natural top-3</th></tr></thead>
@@ -244,7 +244,7 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <h3>Choosing the vocabulary</h3>
   <figure>
     <img src="results/figures/fig3_sweep.png" alt="Line chart of validation macro-F1 against vocabulary size for each method, with and without bigrams and number tokens">
-    <figcaption>Figure 2. Validation macro-F1 against vocabulary size (seed 170). Using every word plus bigrams raised every method by 3.5 to 4.5 points over our first milestone, which used 5,000 words.</figcaption>
+    <figcaption>Figure 2. Validation macro-F1 against vocabulary size (seed 170). Using every word plus bigrams raised every method by 3.5 to 4.5 points over Milestone 2, which used 5,000 words.</figcaption>
   </figure>
   <p>Bigrams lowered scores under a 5,000 or 10,000 cap, because they take slots from single words, and added about 1 point at 40,000 features. Number tokens gave no consistent gain: at 40,000 features with bigrams they changed validation macro-F1 from 0.6957 to 0.6898 for Naive Bayes and from 0.7157 to 0.7183 for the Perceptron, one seed each, so we call it a tie.</p>
 
@@ -284,12 +284,12 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <h3>Where the models fail</h3>
   <figure>
     <img src="results/figures/fig4_per_chapter.png" alt="Scatter of per-chapter recall against chapter size, and bars of recall on the ten largest chapters">
-    <figcaption>Figure 5. Per-chapter recall on the natural test (models from our first milestone, 5,000-word vocabulary). Points at chapter sizes 1 to 3 are too small to read.</figcaption>
+    <figcaption>Figure 5. Per-chapter recall on the natural test (Milestone 2 models, 5,000-word vocabulary). Points at chapter sizes 1 to 3 are too small to read.</figcaption>
   </figure>
   <p>Recall falls as chapters get larger. The weakest large chapters are 39 plastics (Perceptron recall 0.28), 73 iron and steel articles (0.28), 84 machinery (0.35), 85 electrical machinery (0.40) and 90 instruments (0.44). The most common mistakes all involve chapters 84 and 85: electrical to instruments, machinery to vehicles, and electrical and machinery to each other. Short part descriptions such as &ldquo;SPARE PARTS&rdquo; or &ldquo;ADAPTOR&rdquo; fit several of these chapters.</p>
   <figure>
     <img src="results/figures/fig5_perceptron.png" alt="Line chart of the Perceptron training mistake rate over five epochs, falling from 0.45 to 0.34">
-    <figcaption>Figure 6. Perceptron training mistakes per epoch (first-milestone run). The rate keeps falling slowly but never reaches zero.</figcaption>
+    <figcaption>Figure 6. Perceptron training mistakes per epoch (Milestone 2 run). The rate keeps falling slowly but never reaches zero.</figcaption>
   </figure>
   <h3>How much training data is enough</h3>
   <p>We reran all three methods with 10%, 25% and 50% of the training rows and compared with the full training set (five seeds each).</p>
@@ -336,7 +336,7 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
     <li><strong>Sample size.</strong> Scores were still rising at our cap of 1,500 rows per chapter (about 143,000 training rows), so a larger sample would probably score higher.</li>
     <li><strong>k-NN tuning</strong> used 4,000 random validation rows.</li>
     <li><strong>We compare three methods, not four.</strong> The Decision Tree listed as optional in our proposal was left out so that each method could be tuned, run over five seeds and explained in full.</li>
-    <li><strong>The per-chapter and mistake-curve figures</strong> come from our first-milestone models, not the final setting.</li>
+    <li><strong>The per-chapter and mistake-curve figures</strong> come from our Milestone 2 models, not the final setting.</li>
   </ul>
   <h3>Possible improvements</h3>
   <p>Add a method that uses word order or sub-word features, so short and ambiguous descriptions have more to work with. Use other fields in the data, such as quantity or unit of measure, which can separate chapters that the text cannot. Clean or down-weight chapters with known label noise. Choose the prior strength with a larger natural validation sample. Raise the per-chapter cap, since the learning curve was still rising.</p>
@@ -345,7 +345,7 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
 <section id="conclusion">
   <h2>Conclusion</h2>
   <p>Three from-scratch methods can predict the HS chapter of a Philippine import from its description alone, reaching about 72% accuracy on a balanced test and about 55% on the natural mix for the best balanced-prior models, against about 1% for random guessing. The Perceptron is best when every chapter counts equally; Naive Bayes matches it on the natural test and ranks better in its top three; k-NN is last and the least stable.</p>
-  <p>The larger gain came from matching the model to the real chapter mix. A prior correction, with its strength chosen on 2022 data only, raised natural accuracy to about 62 to 63% and natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 2 to 3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
+  <p>The larger gain came from matching the model to the real chapter mix. A prior correction, with its strength chosen on 2022 data only, raised the natural accuracy of Naive Bayes and the Perceptron to about 62 to 63% and their natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was about 1 to 2 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
 </section>
 
 <section id="references">

@@ -84,11 +84,11 @@ The explanations are our reading of the results, not tested causes.
 
 | Member | Task | Can explain |
 |---|---|---|
-| Mark | Runner, seeds and feature sweep (Milestone 3); merge of the two Milestone 4 branches, k-NN tie rule and its tests, Linux run script, full Milestone 4 runs (done with Claude) | `experiment.py`, `run_seeds.py`, `summarize_seeds.py`, `top_k_rows` in `models.py`, `run_m4.sh` |
-| Jose | Real chapter priors and number tokens; fast k-NN search, Lab 06 k-NN, combined prior rule (written with Claude) | `adjust_for_prior`, `prior_log_ratio` and `KNN` in `models.py`, `_tune_prior` in `experiment.py`, `text.py` |
+| Mark | Runner, seeds and feature sweep (Milestone 3); merge of the two Milestone 4 branches, k-NN tie rule and its tests, Linux run script, full Milestone 4 runs | `experiment.py`, `run_seeds.py`, `summarize_seeds.py`, `top_k_rows` in `models.py`, `run_m4.sh` |
+| Jose | Real chapter priors and number tokens; fast k-NN search, Lab 06 k-NN, combined prior rule | `adjust_for_prior`, `prior_log_ratio` and `KNN` in `models.py`, `_tune_prior` in `experiment.py`, `text.py` |
 | Joas | Figures, comparison table, tests | `plot_results.py`, `tests/` |
-| Joas | Guarded prior, `--train-frac` and `--exclude` options (drafted with Claude) | `_tune_prior` in `experiment.py`, `run_seeds.py`, `tests/test_prior_guard.py` |
-| Joas | README, project page, task log, reports (drafted with Claude) | `README.md`, `index.html`, `docs/TASKLOG.md` |
+| Joas | Guarded prior, `--train-frac` and `--exclude` options | `_tune_prior` in `experiment.py`, `run_seeds.py`, `tests/test_prior_guard.py` |
+| Joas | README, project page, task log, reports | `README.md`, `index.html`, `docs/TASKLOG.md` |
 
 The full history by milestone is in `docs/TASKLOG.md`.
 

@@ -42,7 +42,3 @@ This log follows the milestone reports. Each person can explain the files listed
 | Joas | README, project page and this task log (drafted with Claude) | `README.md`, `index.html` |
 | Jose | Inverted-index k-NN search, Lab 06 k-NN variant, combined prior rule, Milestone 4 report draft and run script (written with Claude) | `KNN` in `models.py`, `_tune_prior` in `experiment.py`, `tests/test_m4.py`, `run_m4.ps1` |
 | Mark | Merge of the `priors-and-numbers` and `m4` branches: guarded rule kept as a comparison rule, Decision Tree left out, k-NN tie rule (`top_k_rows`) and its tests, Linux run script, full Milestone 4 runs, final numbers in the report and page (done with Claude) | `top_k_rows` in `models.py`, `experiment.py`, `run_m4.sh` |
-
-## AI tool use
-
-Claude (Anthropic) was used to draft parts of the work, as listed under AI tool use on the project page. Every member must be able to explain every line of the code and the report.
