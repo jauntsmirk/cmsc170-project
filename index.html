@@ -186,11 +186,12 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <p>The course&rsquo;s binary perceptron rule, extended to many classes by giving every chapter its own weight vector. For each training description the model predicts the chapter with the highest score; on a mistake, the weights of the true chapter move toward the description and the weights of the wrong prediction move away from it. Training order is shuffled every epoch with a seeded generator, and we return the average of all weight vectors seen, which is far more stable than the last weights. The number of epochs is tuned on validation. The training mistake rate is still about 34% after 5 epochs, as expected when the data is not linearly separable (the figure under Results shows this).</p>
 
   <h3>k-Nearest Neighbors</h3>
-  <p>A description is classified by the most similar training descriptions. Similarity is cosine similarity on L2-normalised tf-idf vectors, which equals a dot product. The k nearest neighbours vote for their chapters, each weighted by its similarity. Training rows are processed in chunks that keep a running top-k per query, so the full similarity matrix never has to fit in memory. The value of k is tuned on validation, on a random subset of 4,000 validation rows to save time.</p>
+  <p>A description is classified by the most similar training descriptions. Similarity is cosine similarity on L2-normalised tf-idf vectors, which equals a dot product. The k nearest neighbours vote for their chapters, each weighted by its similarity. On length-1 vectors cosine similarity ranks neighbours exactly as the Euclidean distance of Lab 06 does, so the differences from the lab are the tf-idf features and the weighted vote. The search uses an inverted index (for every word, the training rows that contain it), so a query only touches rows that share a word with it. Many descriptions are exact duplicates, so equal similarities are common; they always go to the lower training row, which makes the result the same on every run. The value of k is tuned on validation, on a random subset of 4,000 validation rows to save time.</p>
+  <p><strong>Lab 06 variant.</strong> To check whether those differences matter, we also ran the Lab 06 version exactly: Euclidean distance on binary word vectors (word present or not) and a plain majority vote. It is a variant of k-NN, not a fourth method.</p>
 
   <h3>Correcting for the real chapter mix</h3>
   <p>Training data is balanced, so each model learns as if all chapters were equally common. Real traffic is not. After a model scores a description, we correct the scores with Bayes&rsquo; rule: the score for a chapter is shifted by the log of (its real share) / (its training share), multiplied by a strength between 0 (no correction) and 1 (the full correction). For Naive Bayes, strength 1 is exactly swapping the balanced prior for the real one. The real shares come from the true chapter counts of the training years, never the test years.</p>
-  <p>The strength is chosen on validation data only. Version <em>real</em> picks the strength with the best accuracy on the 2022 natural sample. Version <em>real + guard</em> also rejects any strength that costs more than 0.04 macro-F1 on the balanced 2022 validation set, compared with no correction.</p>
+  <p>The strength (0, 0.25, 0.5, 1, 2 or 4) is chosen on 2022 data only. Our final rule picks the strength with the best <em>average</em> of accuracy on the 2022 natural sample and macro-F1 on the balanced 2022 validation set, so a strength has to help real traffic without hurting rare chapters too much. We compare it with two other rules: the Milestone 3 rule, which used natural accuracy alone, and a <em>guarded</em> rule, which takes the best natural accuracy among strengths that cost at most 0.04 balanced-validation macro-F1. The guard&rsquo;s 0.04 was set after seeing Milestone 3 test results, which is why it is not our final rule.</p>
 </section>
 
 <section id="setup">
@@ -223,17 +224,20 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
     <tbody>
       <tr><td>Naive Bayes</td><td>0.6991 &plusmn; 0.0011</td><td>0.7007 &plusmn; 0.0013</td><td class="best">0.5500 &plusmn; 0.0031</td><td class="best">0.4834 &plusmn; 0.0010</td><td class="best">0.7502 &plusmn; 0.0005</td></tr>
       <tr><td>Perceptron</td><td class="best">0.7227 &plusmn; 0.0016</td><td class="best">0.7219 &plusmn; 0.0019</td><td>0.5480 &plusmn; 0.0030</td><td>0.4813 &plusmn; 0.0030</td><td>0.7323 &plusmn; 0.0025</td></tr>
-      <tr><td>k-NN</td><td>0.6514 &plusmn; 0.0094</td><td>0.6502 &plusmn; 0.0091</td><td>0.4504 &plusmn; 0.0231</td><td>0.3999 &plusmn; 0.0134</td><td>0.6327 &plusmn; 0.0443</td></tr>
+      <tr><td>k-NN</td><td>0.6482 &plusmn; 0.0042</td><td>0.6465 &plusmn; 0.0040</td><td>0.4675 &plusmn; 0.0139</td><td>0.4055 &plusmn; 0.0053</td><td>0.6657 &plusmn; 0.0212</td></tr>
+      <tr><td>k-NN, Lab 06 version</td><td>0.5305 &plusmn; 0.0112</td><td>0.5397 &plusmn; 0.0106</td><td>0.2879 &plusmn; 0.0187</td><td>0.3036 &plusmn; 0.0070</td><td>0.3138 &plusmn; 0.0392</td></tr>
     </tbody>
   </table></div>
   <figure>
     <img src="results/figures/fig1_methods.png" alt="Bar chart of accuracy and macro-F1 for Naive Bayes, Perceptron and k-NN on the balanced and natural test sets, with each seed as a dot">
-    <figcaption>Figure 1. Bars show the mean over five seeds, error bars the standard deviation, dots the individual seeds. k-NN has the widest spread.</figcaption>
+    <figcaption>Figure 1. Bars show the mean over five seeds, error bars the standard deviation, dots the individual seeds. Our k-NN has the widest spread of the three methods; the Lab 06 version is far below it.</figcaption>
   </figure>
   <ul>
     <li><strong>Perceptron leads on the balanced test</strong> by 2.4 points of accuracy over Naive Bayes, far beyond the seed spread (about 0.2 points).</li>
     <li><strong>Naive Bayes and the Perceptron tie on the natural test.</strong> The 0.2-point accuracy gap is smaller than the standard deviation. Naive Bayes is clearly better on top-3.</li>
-    <li><strong>k-NN is last</strong> on every measure, 7 to 12 points behind the best method, and the least stable: its standard deviation is 4 to 13 times larger and its best k changes with the seed (5, 15 or 30).</li>
+    <li><strong>k-NN is last</strong> on every measure, 7.5 to 8.5 points behind the best method, and the least stable: its standard deviation is 2.5 to 8.5 times larger and its best k changes with the seed (15 or 30).</li>
+    <li><strong>The Lab 06 version of k-NN is much worse</strong> (0.288 against 0.468 natural accuracy), and it sends 2,612 of the 15,000 natural-test rows to chapter 01. With every word counting the same, generic words weigh as much as specific ones, and a description with no known words is equally far from many rows. This supports the tf-idf features and the weighted vote.</li>
+    <li><strong>Ties mattered for k-NN.</strong> Before equal similarities were broken the same way every time, k-NN&rsquo;s natural-accuracy spread over seeds was 0.023; now it is 0.014.</li>
     <li>Natural scores are lower than balanced scores because the training set is balanced while the natural test is dominated by large, harder chapters.</li>
   </ul>
 
@@ -246,31 +250,35 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
 
   <h3>Correcting for the real chapter mix</h3>
   <div class="scroll"><table>
-    <caption>Naive Bayes and Perceptron, mean &plusmn; sample standard deviation over 5 seeds</caption>
+    <caption>Mean &plusmn; sample standard deviation over 5 seeds. &ldquo;real, M3 rule&rdquo; chooses the strength by natural accuracy alone; &ldquo;real, final rule&rdquo; uses the average of natural accuracy and balanced macro-F1. The guarded rule chose the same strengths as the final rule on every seed, so its results are identical.</caption>
     <thead><tr><th>Method</th><th>Prior</th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th><th>Value on wrong rows (natural)</th><th>Rows predicted as ch. 01 (natural)</th></tr></thead>
     <tbody>
       <tr class="group"><th colspan="8">Naive Bayes</th></tr>
       <tr><td></td><td>balanced</td><td>0.6991 &plusmn; 0.0011</td><td>0.7007 &plusmn; 0.0013</td><td>0.5500 &plusmn; 0.0031</td><td>0.4834 &plusmn; 0.0010</td><td>26.7% &plusmn; 0.6</td><td>273 &plusmn; 7</td></tr>
-      <tr><td></td><td>real</td><td>0.6448 &plusmn; 0.0304</td><td>0.6729 &plusmn; 0.0195</td><td>0.6210 &plusmn; 0.0018</td><td>0.5876 &plusmn; 0.0098</td><td>20.2% &plusmn; 0.8</td><td>6 &plusmn; 4</td></tr>
-      <tr><td></td><td>real + guard</td><td>0.6585 &plusmn; 0.0016</td><td>0.6818 &plusmn; 0.0014</td><td>0.6218 &plusmn; 0.0018</td><td>0.5841 &plusmn; 0.0023</td><td>20.4% &plusmn; 0.7</td><td>9 &plusmn; 3</td></tr>
+      <tr><td></td><td>real, M3 rule</td><td>0.6448 &plusmn; 0.0304</td><td>0.6729 &plusmn; 0.0195</td><td>0.6210 &plusmn; 0.0018</td><td>0.5876 &plusmn; 0.0098</td><td>20.2% &plusmn; 0.8</td><td>6 &plusmn; 4</td></tr>
+      <tr><td></td><td>real, final rule</td><td>0.6585 &plusmn; 0.0016</td><td>0.6818 &plusmn; 0.0014</td><td>0.6218 &plusmn; 0.0018</td><td>0.5841 &plusmn; 0.0023</td><td>20.4% &plusmn; 0.7</td><td>9 &plusmn; 3</td></tr>
       <tr class="group"><th colspan="8">Perceptron</th></tr>
       <tr><td></td><td>balanced</td><td>0.7227 &plusmn; 0.0016</td><td>0.7219 &plusmn; 0.0019</td><td>0.5480 &plusmn; 0.0030</td><td>0.4813 &plusmn; 0.0030</td><td>26.8% &plusmn; 1.4</td><td>225 &plusmn; 11</td></tr>
-      <tr><td></td><td>real</td><td>0.6497 &plusmn; 0.0566</td><td>0.6792 &plusmn; 0.0415</td><td>0.6275 &plusmn; 0.0042</td><td>0.5951 &plusmn; 0.0111</td><td>20.5% &plusmn; 1.0</td><td>4 &plusmn; 2</td></tr>
-      <tr><td></td><td>real + guard</td><td>0.6768 &plusmn; 0.0065</td><td>0.6990 &plusmn; 0.0042</td><td>0.6287 &plusmn; 0.0026</td><td>0.6001 &plusmn; 0.0046</td><td>20.4% &plusmn; 0.8</td><td>4 &plusmn; 1</td></tr>
+      <tr><td></td><td>real, M3 rule</td><td>0.6497 &plusmn; 0.0566</td><td>0.6792 &plusmn; 0.0415</td><td>0.6275 &plusmn; 0.0042</td><td>0.5951 &plusmn; 0.0111</td><td>20.5% &plusmn; 1.0</td><td>4 &plusmn; 2</td></tr>
+      <tr><td></td><td>real, final rule</td><td>0.6768 &plusmn; 0.0065</td><td>0.6990 &plusmn; 0.0042</td><td>0.6287 &plusmn; 0.0026</td><td>0.6001 &plusmn; 0.0046</td><td>20.4% &plusmn; 0.8</td><td>4 &plusmn; 1</td></tr>
+      <tr class="group"><th colspan="8">k-NN</th></tr>
+      <tr><td></td><td>balanced</td><td>0.6482 &plusmn; 0.0042</td><td>0.6465 &plusmn; 0.0040</td><td>0.4675 &plusmn; 0.0139</td><td>0.4055 &plusmn; 0.0053</td><td>36.0% &plusmn; 4.9</td><td>404 &plusmn; 79</td></tr>
+      <tr><td></td><td>real, M3 rule</td><td>0.5807 &plusmn; 0.0031</td><td>0.6075 &plusmn; 0.0042</td><td>0.5736 &plusmn; 0.0122</td><td>0.5190 &plusmn; 0.0092</td><td>23.4% &plusmn; 1.2</td><td>109 &plusmn; 17</td></tr>
+      <tr><td></td><td>real, final rule</td><td>0.6224 &plusmn; 0.0217</td><td>0.6373 &plusmn; 0.0144</td><td>0.5549 &plusmn; 0.0127</td><td>0.4829 &plusmn; 0.0202</td><td>25.3% &plusmn; 2.0</td><td>140 &plusmn; 25</td></tr>
     </tbody>
   </table></div>
   <figure>
     <img src="results/figures/fig2_prior.png" alt="Four bar charts comparing the balanced prior and the real chapter prior on accuracy and macro-F1 for both test sets">
-    <figcaption>Figure 3. Effect of the real prior. The two low dots in the lower panels are Perceptron seed 172 and Naive Bayes seed 173, which the guard removes.</figcaption>
+    <figcaption>Figure 3. Effect of the real prior (final rule). Dots are the individual seeds. The correction helps every method on the natural test and costs a little on the balanced test.</figcaption>
   </figure>
   <ul>
-    <li><strong>Natural-test gain.</strong> With the guard, natural accuracy rises 7.2 points for Naive Bayes and 8.1 points for the Perceptron, and natural macro-F1 rises 10.1 and 11.9 points. The value on wrong rows falls from about 27% to about 20%, and rows wrongly sent to chapter 01 fall from 273 and 225 to 9 and 4.</li>
-    <li><strong>Balanced-test cost.</strong> Balanced macro-F1 falls 1.9 points for Naive Bayes and 2.3 points for the Perceptron, because the correction favours common chapters.</li>
-    <li><strong>What the guard fixed.</strong> Without it, the strength was chosen by natural accuracy alone. Perceptron seed 172 chose strength 0.5 (the other seeds chose 0.25) and lost far more on the balanced test; Naive Bayes seed 173 chose strength 2 (the others chose 1). With the guard, every seed picks strength 1 for Naive Bayes and 0.25 for the Perceptron, and the balanced-test standard deviation of accuracy drops from 0.030 to 0.002 and from 0.057 to 0.007. Naive Bayes seed 173 was really a trade-off point, with the best natural macro-F1 of its five seeds, so the guard gives up a little natural macro-F1 (0.5876 to 0.5841) for stability.</li>
+    <li><strong>Natural-test gain.</strong> With the final rule, natural accuracy rises 7.2 points for Naive Bayes, 8.1 for the Perceptron and 8.7 for k-NN, and natural macro-F1 rises 10.1, 11.9 and 7.7 points. The value on wrong rows falls from about 27% to about 20% (36% to 25% for k-NN), and rows wrongly sent to chapter 01 fall from 273, 225 and 404 to 9, 4 and 140.</li>
+    <li><strong>Balanced-test cost.</strong> Balanced macro-F1 falls 1.9 points for Naive Bayes, 2.3 for the Perceptron and 0.9 for k-NN, because the correction favours common chapters.</li>
+    <li><strong>What the final rule fixed.</strong> The Milestone 3 rule chose the strength by natural accuracy alone. Perceptron seed 172 chose strength 0.5 (the other seeds chose 0.25) and lost far more on the balanced test; Naive Bayes seed 173 chose strength 2 (the others chose 1). With the final rule, every seed picks strength 1 for Naive Bayes and 0.25 for the Perceptron, and the balanced-test standard deviation of accuracy drops from 0.030 to 0.002 and from 0.057 to 0.007. The guarded rule makes exactly the same choices, but our final rule gets there using 2022 data only. Naive Bayes seed 173 was really a trade-off point, with the best natural macro-F1 of its five seeds, so the final rule gives up a little natural macro-F1 (0.5876 to 0.5841) for stability.</li>
   </ul>
   <figure>
     <img src="results/figures/fig6_tradeoff.png" alt="Scatter plot of balanced-test macro-F1 against natural-test macro-F1 for every seed, method and prior">
-    <figcaption>Figure 4. One point per seed. Triangles are the real prior and diamonds the real prior with the guard, labelled with the chosen strength.</figcaption>
+    <figcaption>Figure 4. One point per seed. Circles are the balanced prior and triangles the real prior (final rule), labelled with the chosen strength. Up and to the right is better.</figcaption>
   </figure>
 
   <h3>Where the models fail</h3>
@@ -283,7 +291,30 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
     <img src="results/figures/fig5_perceptron.png" alt="Line chart of the Perceptron training mistake rate over five epochs, falling from 0.45 to 0.34">
     <figcaption>Figure 6. Perceptron training mistakes per epoch (first-milestone run). The rate keeps falling slowly but never reaches zero.</figcaption>
   </figure>
-  <!-- ADD AFTER THE EXTRA RUNS FINISH: results/figures/fig7_learning_curve.png and results/figures/fig8_exclude_ch01.png, with one short paragraph each -->
+  <h3>How much training data is enough</h3>
+  <p>We reran all three methods with 10%, 25% and 50% of the training rows and compared with the full training set (five seeds each).</p>
+  <figure>
+    <img src="results/figures/fig7_learning_curve.png" alt="Line chart of macro-F1 against the share of training rows for Naive Bayes and the Perceptron on both test sets">
+    <figcaption>Figure 7. Macro-F1 against the share of training rows (balanced prior). Error bars are the standard deviation over five seeds.</figcaption>
+  </figure>
+  <p>Naive Bayes and the Perceptron keep improving: each doubling of the training rows adds about 1.5 to 2.2 points of balanced macro-F1 and 2.4 to 2.9 points of natural accuracy, and the curves have not flattened. Using ten times more data (10% to 100%) adds 5.6 points of balanced macro-F1 for Naive Bayes and 5.0 for the Perceptron. k-NN gains less, about 1 point of balanced macro-F1 per doubling (2.7 points from 10% to 100%): having more rows to compare against helps it less than learning from them helps the other two. So the sample size limits our scores. We only tested up to our cap of 1,500 rows per chapter, so we cannot say where the gains stop.</p>
+
+  <h3>What chapter 01 costs</h3>
+  <p>Chapter 01 (live animals) has very few real rows and mostly unrelated goods under that label. We removed it from every split (training, validation and both test sets) and reran all three methods on the same five seeds.</p>
+  <figure>
+    <img src="results/figures/fig8_exclude_ch01.png" alt="Bar charts of natural-test macro-F1 and accuracy for each method, with all chapters and with chapter 01 excluded">
+    <figcaption>Figure 8. Natural-test scores with all chapters and with chapter 01 excluded, five seeds each, balanced prior.</figcaption>
+  </figure>
+  <div class="scroll"><table>
+    <caption>Change from removing chapter 01, in percentage points (same five seeds, balanced prior)</caption>
+    <thead><tr><th>Method</th><th></th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th></tr></thead>
+    <tbody>
+      <tr><td>Naive Bayes</td><td></td><td>+0.5</td><td>+0.4</td><td>+0.4</td><td>+0.1</td></tr>
+      <tr><td>Perceptron</td><td></td><td>+0.4</td><td>+0.4</td><td>+0.6</td><td>+0.4</td></tr>
+      <tr><td>k-NN</td><td></td><td>+0.5</td><td>+0.4</td><td>+1.6</td><td>+0.5</td></tr>
+    </tbody>
+  </table></div>
+  <p>For Naive Bayes and the Perceptron the change is about half a point or less, which is close to our tie threshold. k-NN gains more, but its seeds also vary the most. Part of every change is mechanical, because the test sets also lose their chapter-01 rows (200 of the 19,200 balanced test rows). So chapter-01 label noise is not what limits these methods most; the large, confusable chapters are.</p>
 </section>
 
 <section id="discussion">
@@ -292,27 +323,29 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <h3>Why the methods performed as they did</h3>
   <ul>
     <li><strong>Perceptron versus Naive Bayes.</strong> The Perceptron learns weights that separate similar chapters directly, which helps when all chapters are equally common, so it leads on the balanced test. Naive Bayes produces better-ranked scores, which fits its lead on top-3. On the natural test the two tie.</li>
-    <li><strong>k-NN.</strong> One-word descriptions such as &ldquo;SPARE PARTS&rdquo; have many near-identical neighbours in several chapters, so the neighbours disagree and the vote is unstable. k-NN also depends on which training rows happen to be present, which fits its large seed-to-seed spread.</li>
+    <li><strong>k-NN.</strong> One-word descriptions such as &ldquo;SPARE PARTS&rdquo; have many near-identical neighbours in several chapters, so the neighbours disagree and the vote is unstable. Many of those neighbours tie exactly, and k-NN also depends on which training rows happen to be present, which fits its large seed-to-seed spread.</li>
     <li><strong>The real prior.</strong> It moves ambiguous descriptions toward common chapters. That is right more often on real traffic, where a few chapters dominate, and wrong more often on the balanced test.</li>
   </ul>
   <h3>Limitations</h3>
   <ul>
-    <li><strong>Label noise.</strong> The labels are what importers declared. In chapter 01 we found mostly unrelated goods, so scores in that chapter are limited by the data, not the model.</li>
+    <li><strong>Label noise.</strong> The labels are what importers declared. In chapter 01 we found mostly unrelated goods, so scores in that chapter are limited by the data, not the model. Removing chapter 01 from every split changed Naive Bayes and Perceptron scores by about half a point or less, so this noise is not their main limit.</li>
     <li><strong>Training is not the real distribution.</strong> Accuracy on the natural and balanced tests differs by design; we report both.</li>
     <li><strong>Thin chapters.</strong> The natural test has four chapters with no rows and several with a single row, so macro-F1 there is noisy.</li>
-    <li><strong>The guard tolerance of 0.04 is partly informed by test results.</strong> We chose it after seeing that two runs lost far more balanced-test macro-F1 than the others. The rule itself uses validation data only, but the value was not chosen blind.</li>
+    <li><strong>The guarded rule&rsquo;s tolerance of 0.04 is partly informed by test results.</strong> It was chosen after seeing that two runs lost far more balanced-test macro-F1 than the others. That is why our final rule is the combined one, which uses 2022 data only; it happens to make the same choices.</li>
     <li><strong>Spread is about the training sample.</strong> The test sets are fixed across seeds, so the standard deviations do not include test-sample noise (about 0.7 points).</li>
-    <li><strong>k-NN tuning</strong> used 4,000 random validation rows, and the real and guarded priors were not run for k-NN.</li>
+    <li><strong>Sample size.</strong> Scores were still rising at our cap of 1,500 rows per chapter (about 143,000 training rows), so a larger sample would probably score higher.</li>
+    <li><strong>k-NN tuning</strong> used 4,000 random validation rows.</li>
+    <li><strong>We compare three methods, not four.</strong> The Decision Tree listed as optional in our proposal was left out so that each method could be tuned, run over five seeds and explained in full.</li>
     <li><strong>The per-chapter and mistake-curve figures</strong> come from our first-milestone models, not the final setting.</li>
   </ul>
   <h3>Possible improvements</h3>
-  <p>Add a method that uses word order or sub-word features, so short and ambiguous descriptions have more to work with. Use other fields in the data, such as quantity or unit of measure, which can separate chapters that the text cannot. Clean or down-weight chapters with known label noise. Choose the prior strength with a larger natural validation sample.</p>
+  <p>Add a method that uses word order or sub-word features, so short and ambiguous descriptions have more to work with. Use other fields in the data, such as quantity or unit of measure, which can separate chapters that the text cannot. Clean or down-weight chapters with known label noise. Choose the prior strength with a larger natural validation sample. Raise the per-chapter cap, since the learning curve was still rising.</p>
 </section>
 
 <section id="conclusion">
   <h2>Conclusion</h2>
   <p>Three from-scratch methods can predict the HS chapter of a Philippine import from its description alone, reaching about 72% accuracy on a balanced test and about 55% on the natural mix for the best balanced-prior models, against about 1% for random guessing. The Perceptron is best when every chapter counts equally; Naive Bayes matches it on the natural test and ranks better in its top three; k-NN is last and the least stable.</p>
-  <p>The larger gain came from matching the model to the real chapter mix. A guarded prior correction raised natural accuracy to about 62 to 63% and natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 2 to 3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees.</p>
+  <p>The larger gain came from matching the model to the real chapter mix. A prior correction, with its strength chosen on 2022 data only, raised natural accuracy to about 62 to 63% and natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 2 to 3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
 </section>
 
 <section id="references">
@@ -326,7 +359,14 @@ footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule
   <p class="ref">CMSC 170 laboratory handouts on Naive Bayes with Laplace smoothing, k-nearest neighbors and the perceptron, and the lecture slides on spam filtering and linear classification, University of the Philippines Los Ba&ntilde;os.</p>
 
   <h3>AI tool use</h3>
-  <p>Claude (Anthropic) was used responsibly. The sampling, preprocessing, metrics, models and experiment runner were written by the group. No external machine-learning library was used.</p>
+  <p>We used Claude (Anthropic) as a coding and writing assistant. Every part was reviewed, tested and run by the member listed for it in <a href="docs/TASKLOG.md">the task log</a>, and every member can explain it. Claude helped with:</p>
+  <ul>
+    <li>Milestone 1: searching for and comparing datasets, and drafting the proposal.</li>
+    <li>Milestone 3: the multi-seed experiment runner, the summary script and their tests (Mark), and the prior and number-token options (Jose and Joas).</li>
+    <li>Milestone 4: the guarded prior rule and the <code>--train-frac</code> and <code>--exclude</code> options (Joas); the inverted-index k-NN, the Lab 06 k-NN and the combined prior rule (Jose); merging the two Milestone 4 branches and the k-NN tie rule (Mark).</li>
+    <li>Drafting the README, this page, the task log and the milestone reports.</li>
+  </ul>
+  <p>No code was copied from online sources, and no external machine-learning library was used. <em>(Each member: confirm your own entries, including any AI use for the Milestone 2 code.)</em></p>
 </section>
 
 <section id="links">

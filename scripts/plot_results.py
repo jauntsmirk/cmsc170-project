@@ -39,7 +39,7 @@ from matplotlib.ticker import NullFormatter
 ALL_METHODS = ["naive_bayes", "perceptron", "knn", "knn_euclid"]
 METHODS = ALL_METHODS[:3]  # replaced in main() by the methods that have results
 NAME = {"naive_bayes": "Naive Bayes", "perceptron": "Perceptron", "knn": "k-NN",
-        "knn_euclid": "k-NN (Euclidean, majority)"}
+        "knn_euclid": "k-NN (Lab 06)"}
 COLOR = {"naive_bayes": "#1f77b4", "perceptron": "#d62728", "knn": "#2ca02c",
          "knn_euclid": "#8c564b"}
 TEST_NAME = {"test_bal": "Balanced test", "test_nat": "Natural test"}
@@ -135,7 +135,8 @@ def fig_methods(rows, a, out):
         grouped_bars(ax, list(TEST_NAME), METHODS, data, COLOR, labels, title, title)
         fit_ylim(ax, data, 0.3, 0.8)
     axes[0].legend(fontsize=8)
-    fig.suptitle(f"{len(METHODS)} methods, balanced prior (bars: mean ± std over seeds, dots: each seed)", fontsize=10)
+    fig.suptitle("Three methods and the Lab 06 k-NN variant, balanced prior "
+                 "(bars: mean ± std over seeds, dots: each seed)", fontsize=10)
     fig.tight_layout()
     fig.savefig(out, dpi=160)
     plt.close(fig)
@@ -315,9 +316,10 @@ def fig_exclude(rows, a, out):
     groups = ["", "01"]
     labels = dict(NAME, **{"": "All chapters", "01": "Chapter 01 excluded"})
     colors = {"": "#7f7f7f", "01": "#9467bd"}
+    methods = [m for m in METHODS if sel(rows, phase="seeds", method=m, exclude_chapters="01")]
     for ax, (ts, metric) in zip(axes, [("test_nat", "macro_f1"), ("test_nat", "accuracy")]):
-        data = {(m, g): seed_values(rows, a, m, "balanced", ts, metric, exclude=g) for m in METHODS for g in groups}
-        grouped_bars(ax, METHODS, groups, data, colors, labels, METRIC_NAME[metric],
+        data = {(m, g): seed_values(rows, a, m, "balanced", ts, metric, exclude=g) for m in methods for g in groups}
+        grouped_bars(ax, methods, groups, data, colors, labels, METRIC_NAME[metric],
                      f"{TEST_NAME[ts]}: {METRIC_NAME[metric]}")
         fit_ylim(ax, data, 0.3, 0.7)
     axes[0].legend(fontsize=8)
