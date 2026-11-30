@@ -1,0 +1,8 @@
+title: Classifying Philippine Import Goods into HS Chapters
+description: CMSC 170 project, Team Kramer
+theme: jekyll-theme-minimal
+exclude:
+  - hsclf
+  - scripts
+  - tests
+  - requirements.txt

@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classifying Philippine Import Goods into HS Chapters | Team Kramer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f6f8fa;
+  --ink: #17212b;
+  --muted: #55626e;
+  --rule: #cbd5dd;
+  --seal: #1d4f7a;
+  --stamp: #a63a2b;
+  --band: #e8eef3;
+  --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #12181e;
+    --ink: #e6ebf0;
+    --muted: #a3b0bc;
+    --rule: #34414d;
+    --seal: #7fb4dd;
+    --stamp: #ee8a79;
+    --band: #1b242d;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  line-height: 1.65;
+}
+a { color: var(--seal); text-underline-offset: 0.15em; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
+h1, h2, h3, nav, table, figcaption, .ledger, .meta { font-family: var(--sans); }
+
+.page { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 3rem; max-width: 76rem; margin: 0 auto; padding: 0 1.5rem 5rem; }
+nav.toc { position: sticky; top: 0; align-self: start; padding: 2.5rem 0; font-size: 0.92rem; }
+nav.toc p { margin: 0 0 0.75rem; font-weight: 600; }
+nav.toc ul { list-style: none; margin: 0; padding: 0; border-left: 2px solid var(--rule); }
+nav.toc li a { display: block; padding: 0.3rem 0 0.3rem 0.9rem; text-decoration: none; color: var(--muted); }
+nav.toc li a:hover { color: var(--ink); }
+main { min-width: 0; }
+
+header.hero { padding: 3rem 0 2rem; }
+header.hero h1 { font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 1rem; max-width: 24ch; }
+.meta { color: var(--muted); font-size: 0.98rem; margin: 0.15rem 0; }
+.meta strong { color: var(--ink); font-weight: 600; }
+
+.ledger { margin: 2.25rem 0 0; border: 1px solid var(--rule); background: var(--band); }
+.ledger-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1rem; padding: 0.7rem 1rem; border-top: 1px solid var(--rule); }
+.ledger-row:first-child { border-top: 0; }
+.ledger .desc { font-weight: 500; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.ledger .chap { text-align: right; color: var(--muted); font-size: 0.92rem; }
+.ledger .chap b { color: var(--stamp); font-size: 1.5rem; font-weight: 700; margin-right: 0.4rem; font-variant-numeric: tabular-nums; }
+.ledger-note { font-family: var(--sans); font-size: 0.85rem; color: var(--muted); margin: 0.6rem 0 0; }
+
+section { padding-top: 3rem; }
+h2 { font-size: 1.6rem; letter-spacing: -0.01em; margin: 0 0 1rem; padding-top: 1rem; border-top: 2px solid var(--ink); }
+h3 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+p, ul, ol { max-width: 40rem; }
+ul, ol { padding-left: 1.3rem; }
+li { margin: 0.3rem 0; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.88em; background: var(--band); padding: 0.08em 0.35em; }
+pre { background: var(--band); padding: 1rem; overflow-x: auto; font-size: 0.88rem; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+
+.scroll { overflow-x: auto; margin: 1.25rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-weight: 600; padding-bottom: 0.5rem; }
+th, td { padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+thead th { border-bottom: 2px solid var(--ink); font-weight: 600; }
+td.best { font-weight: 700; }
+tr.group th { text-align: left; background: var(--band); font-weight: 600; }
+
+figure { margin: 2rem 0; }
+figure img { display: block; max-width: 100%; height: auto; background: #fff; border: 1px solid var(--rule); }
+figcaption { font-size: 0.88rem; color: var(--muted); margin-top: 0.5rem; max-width: 46rem; }
+
+.note { border-left: 4px solid var(--seal); background: var(--band); padding: 0.8rem 1rem; max-width: 40rem; font-size: 1rem; }
+.ref { padding-left: 1.5rem; text-indent: -1.5rem; margin: 0.6rem 0; }
+footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 0.88rem; color: var(--muted); }
+
+@media (max-width: 62rem) {
+  .page { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  nav.toc { position: static; padding: 1.5rem 0 0; }
+  nav.toc ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; border-left: 0; }
+  nav.toc li a { padding: 0.2rem 0; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<nav class="toc" aria-label="Sections">
+  <p>On this page</p>
+  <ul>
+    <li><a href="#problem">Problem</a></li>
+    <li><a href="#dataset">Dataset</a></li>
+    <li><a href="#methods">Methods</a></li>
+    <li><a href="#setup">Experimental setup</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#discussion">Discussion</a></li>
+    <li><a href="#conclusion">Conclusion</a></li>
+    <li><a href="#references">References and AI use</a></li>
+    <li><a href="#links">Code and slides</a></li>
+  </ul>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>Classifying Philippine import goods into HS chapters from their descriptions</h1>
+  <p class="meta"><strong>Team Kramer</strong> &middot; CMSC 170: Introduction to Artificial Intelligence &middot; University of the Philippines Los Ba&ntilde;os</p>
+  <p class="meta">Mark Justin Feliciano, Ivan Joas Managat, Jose Anrhed Pesimo</p>
+
+  <div class="ledger" role="table" aria-label="Examples of goods descriptions and their declared HS chapter">
+    <div class="ledger-row" role="row"><span class="desc" role="cell">PALM OLEIN IN BULK</span><span class="chap" role="cell"><b>15</b>Fats and oils</span></div>
+    <div class="ledger-row" role="row"><span class="desc" role="cell">SERVO MOTOR</span><span class="chap" role="cell"><b>85</b>Electrical machinery</span></div>
+    <div class="ledger-row" role="row"><span class="desc" role="cell">OPAL GLASS SOUP PLATE</span><span class="chap" role="cell"><b>70</b>Glass</span></div>
+    <div class="ledger-row" role="row"><span class="desc" role="cell">GOLDEN BRASS ZIPPERS</span><span class="chap" role="cell"><b>96</b>Miscellaneous articles</span></div>
+    <div class="ledger-row" role="row"><span class="desc" role="cell">PILLOWS</span><span class="chap" role="cell"><b>94</b>Furniture and bedding</span></div>
+  </div>
+  <p class="ledger-note">Free-text descriptions from import declarations and the HS chapter the importer declared for them. Our task is to predict the number on the right from the text on the left.</p>
+</header>
+
+<section id="problem">
+  <h2>Problem statement and motivation</h2>
+  <p>Every shipment entering the Philippines is declared to the Bureau of Customs. The declaration describes the goods in free text and assigns them a tariff code, and that code decides the duty the shipment pays. The dataset records about 1.2 million import transactions in 2012 and about 9.4 million in 2025.</p>
+  <p>Because the descriptions are free text, the same product can be worded many ways, and checking by hand that a description matches its declared code gets harder as volume grows. A wrong code can mean the wrong duty is paid.</p>
+  <p>The Harmonized System (HS) is the international standard for naming and numbering traded products, maintained by the World Customs Organization. Its digits nest: the first two give the chapter (a broad product group, 96 in all), the first four the heading, and the first six the subheading. Countries add digits of their own, so Philippine codes here have 11 digits. &ldquo;PALM OLEIN IN BULK&rdquo; appears under code 15119090000, so its chapter is 15.</p>
+  <p>Our task is <strong>multi-class text classification</strong>: given the goods description on an import declaration, predict its HS chapter (the first two digits of the code). A model that does this well could help brokers and customs staff triage declarations and flag descriptions that do not match their declared code. We compare three methods written from scratch and ask why some do better than others, including how well each one holds up on years it was not trained on.</p>
+</section>
+
+<section id="dataset">
+  <h2>Dataset</h2>
+  <p><strong>Source.</strong> Philippine Bureau of Customs import transactions for 2012 to 2025, compiled by BetterGov.PH as the <a href="https://huggingface.co/datasets/bettergovph/open-customs-data">Open Customs Data</a>. The 2012&ndash;2019 part is the data set published by Abante (2020); the 2020&ndash;2025 part was obtained from the Bureau of Customs.</p>
+  <p><strong>Size.</strong> 65,163,468 import transactions in 37 columns. After dropping rows with no usable HS code or description, 65,149,026 rows remain eligible, and 96 chapters appear in every year. We work from the per-year files, which range from 205 MB to 1.8 GB, and we only keep a sample.</p>
+  <p><strong>Target.</strong> The HS chapter, the first two digits of the 11-digit HS code. The labels are the codes importers declared, so some label noise is expected. In a sample of 25 chapter-01 rows (live animals), only about 4 were real live animals; the rest were items such as grommets, printer parts and cables.</p>
+  <p><strong>Features.</strong> The goods description text. Nothing else is used.</p>
+  <p><strong>Personal information.</strong> The dataset has no importer, consignee or company-name columns. Its only identifiers are a transaction id and an entry number, and our code never reads either of them.</p>
+
+  <h3>Sampling</h3>
+  <p>The raw files hold about 65 million rows and the chapters are very uneven: a few (machinery, plastics, textiles) have millions of rows and some have a few hundred. A plain uniform sample would show a model almost no rare chapters, so we keep two samples and evaluate on both. Each yearly file is read once, row by row, with reservoir sampling (Vitter&rsquo;s Algorithm R) and a fixed seed per year.</p>
+  <ul>
+    <li><strong>Natural sample:</strong> 5,000 rows per year, keeping the real chapter distribution (70,000 rows in all).</li>
+    <li><strong>Balanced pool:</strong> up to 400 rows per chapter per year (517,161 rows). Rare chapters keep every row they have; nothing is copied or oversampled.</li>
+  </ul>
+  <p>HS codes shorter than 11 digits are padded with leading zeros. About 1.4% to 1.7% of rows each year, from 2020 on, have 10 digits because the export dropped the leading zero of chapters 01&ndash;09. We checked that every such row lands in chapters 01&ndash;09.</p>
+
+  <h3>Splits</h3>
+  <p>We split by year, so every test row comes from years the model never saw.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Split</th><th>Years</th><th>Rows</th><th>Chapters</th><th>Rows per chapter</th></tr></thead>
+    <tbody>
+      <tr><td>Train</td><td>2012&ndash;2021</td><td>143,051</td><td>96</td><td>551 to 1,500</td></tr>
+      <tr><td>Validation</td><td>2022</td><td>19,050</td><td>96</td><td>50 to 200</td></tr>
+      <tr><td>Test, balanced</td><td>2023&ndash;2025</td><td>19,200</td><td>96</td><td>200</td></tr>
+      <tr><td>Test, natural</td><td>2023&ndash;2025</td><td>15,000</td><td>92</td><td>1 to 2,420</td></tr>
+    </tbody>
+  </table></div>
+  <p>Training chapters are capped at 1,500 rows, and validation and balanced-test chapters at 200. The balanced test (200 rows per chapter) is where macro-F1 is most meaningful. The natural test shows what a customs office would actually see, where a few large chapters dominate and four chapters never appear.</p>
+
+  <h3>Preprocessing</h3>
+  <p>Written from scratch with the standard library and NumPy: lowercase the text, remove shipment references such as <code>[TR-H1692]</code> and quantity notes such as <code>(QTY 2,000 PCS)</code>, split into letter-only tokens, drop stopwords (including packing words such as <em>pcs</em> and <em>boxes</em>), then build a vocabulary of the most frequent words, fitted on the training text only. Features are word counts (Naive Bayes) or tf-idf weights with L2 normalisation (Perceptron and k-NN), stored in a hand-written sparse matrix. Our final setting is a 40,000-feature vocabulary that includes word pairs (bigrams).</p>
+</section>
+
+<section id="methods">
+  <h2>Methods</h2>
+  <p>We implemented three methods from scratch, each from a different family. All three solve the same task on the same features and splits. Only the Python standard library, NumPy and Matplotlib are used.</p>
+
+  <h3>Naive Bayes with Laplace smoothing</h3>
+  <p>This is the bag-of-words spam filter from the course, extended to about 96 classes. For each chapter it counts how often each word appears and estimates <code>P(word | chapter) = (count + &alpha;) / (total words in chapter + &alpha;V)</code>, where V is the vocabulary size and &alpha; is the smoothing value. A new description is scored by adding the log probabilities of its words to the log prior of each chapter, which avoids the tiny products that multiplying many probabilities would give. The smoothing value &alpha; is tuned on validation.</p>
+
+  <h3>Multi-class Perceptron</h3>
+  <p>The course&rsquo;s binary perceptron rule, extended to many classes by giving every chapter its own weight vector. For each training description the model predicts the chapter with the highest score; on a mistake, the weights of the true chapter move toward the description and the weights of the wrong prediction move away from it. Training order is shuffled every epoch with a seeded generator, and we return the average of all weight vectors seen, which is far more stable than the last weights. The number of epochs is tuned on validation. The training mistake rate is still about 34% after 5 epochs, as expected when the data is not linearly separable (the figure under Results shows this).</p>
+
+  <h3>k-Nearest Neighbors</h3>
+  <p>A description is classified by the most similar training descriptions. Similarity is cosine similarity on L2-normalised tf-idf vectors, which equals a dot product. The k nearest neighbours vote for their chapters, each weighted by its similarity. On length-1 vectors cosine similarity ranks neighbours exactly as the Euclidean distance of Lab 06 does, so the differences from the lab are the tf-idf features and the weighted vote. The search uses an inverted index (for every word, the training rows that contain it), so a query only touches rows that share a word with it. Many descriptions are exact duplicates, so equal similarities are common; they always go to the lower training row, which makes the result the same on every run. The value of k is tuned on validation, on a random subset of 4,000 validation rows to save time.</p>
+  <p><strong>Lab 06 variant.</strong> To check whether those differences matter, we also ran the Lab 06 version exactly: Euclidean distance on binary word vectors (word present or not) and a plain majority vote. It is a variant of k-NN, not a fourth method.</p>
+
+  <h3>Correcting for the real chapter mix</h3>
+  <p>Training data is balanced, so each model learns as if all chapters were equally common. Real traffic is not. After a model scores a description, we correct the scores with Bayes&rsquo; rule: the score for a chapter is shifted by the log of (its real share) / (its training share), multiplied by a strength between 0 (no correction) and 1 (the full correction). For Naive Bayes, strength 1 is exactly swapping the balanced prior for the real one. The real shares come from the true chapter counts of the training years, never the test years.</p>
+  <p>The strength (0, 0.25, 0.5, 1, 2 or 4) is chosen on 2022 data only. Our final rule picks the strength with the best <em>average</em> of accuracy on the 2022 natural sample and macro-F1 on the balanced 2022 validation set, so a strength has to help real traffic without hurting rare chapters too much. We compare it with two other rules: the Milestone 3 rule, which used natural accuracy alone, and a <em>guarded</em> rule, which takes the best natural accuracy among strengths that cost at most 0.04 balanced-validation macro-F1. The guard&rsquo;s 0.04 was set after seeing Milestone 3 test results, which is why it is not our final rule.</p>
+</section>
+
+<section id="setup">
+  <h2>Experimental setup</h2>
+  <ol>
+    <li>Build the training and validation sets for a seed. The seed decides which rows survive the per-chapter training cap, so every method sees a different training sample per seed. The test sets are the same for every seed.</li>
+    <li>Fit the vocabulary and idf weights on the training text only.</li>
+    <li>Choose each method&rsquo;s hyperparameter by macro-F1 on the 2022 validation year: &alpha; in {0.01, 0.1, 0.5, 1} for Naive Bayes, epochs in {2, 3, 5, 10} for the Perceptron, and k in {1, 5, 15, 30, 50} for k-NN.</li>
+    <li>Refit the vocabulary and model on train plus validation, then score once on both 2023&ndash;2025 test sets.</li>
+  </ol>
+  <p><strong>Seeds.</strong> Five seeds (170 to 174). We report the mean and the sample standard deviation. Because the test sets are fixed, the standard deviation measures sensitivity to the training sample, not test-sample noise. Test-sample noise is about 0.7 points, so we treat gaps under about 1 point as ties.</p>
+  <p><strong>Feature sweep.</strong> The vocabulary size (2,000 to 40,000), bigrams on or off, and number tokens such as <code>#v</code> for &ldquo;220V&rdquo; on or off were compared on validation macro-F1 only. The test sets were never used to choose features.</p>
+  <p><strong>Metrics</strong> (all implemented by us, with the confusion matrix hand-checked in the unit tests):</p>
+  <ul>
+    <li>Accuracy, and macro-F1, the unweighted mean F1 over chapters that occur in the test set.</li>
+    <li>Top-3 accuracy: the share of rows whose true chapter is among the three highest-scoring chapters.</li>
+    <li>Value on wrong rows: the share of total dutiable value (PHP) carried by misclassified rows.</li>
+    <li>Rows wrongly predicted as chapter 01, to track the label-noise problem described below.</li>
+  </ul>
+  <p>For scale, random guessing among 96 chapters gives about 1%, and always guessing the biggest chapter gives 16.1% on the natural test.</p>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+
+  <h3>Three methods and the Lab 06 k-NN variant, balanced prior</h3>
+  <div class="scroll"><table>
+    <caption>Mean &plusmn; sample standard deviation over 5 seeds</caption>
+    <thead><tr><th>Method</th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th><th>Natural top-3</th></tr></thead>
+    <tbody>
+      <tr><td>Naive Bayes</td><td>0.6991 &plusmn; 0.0011</td><td>0.7007 &plusmn; 0.0013</td><td class="best">0.5500 &plusmn; 0.0031</td><td class="best">0.4834 &plusmn; 0.0010</td><td class="best">0.7502 &plusmn; 0.0005</td></tr>
+      <tr><td>Perceptron</td><td class="best">0.7227 &plusmn; 0.0016</td><td class="best">0.7219 &plusmn; 0.0019</td><td>0.5480 &plusmn; 0.0030</td><td>0.4813 &plusmn; 0.0030</td><td>0.7323 &plusmn; 0.0025</td></tr>
+      <tr><td>k-NN</td><td>0.6482 &plusmn; 0.0042</td><td>0.6465 &plusmn; 0.0040</td><td>0.4675 &plusmn; 0.0139</td><td>0.4055 &plusmn; 0.0053</td><td>0.6657 &plusmn; 0.0212</td></tr>
+      <tr><td>k-NN, Lab 06 version</td><td>0.5305 &plusmn; 0.0112</td><td>0.5397 &plusmn; 0.0106</td><td>0.2879 &plusmn; 0.0187</td><td>0.3036 &plusmn; 0.0070</td><td>0.3138 &plusmn; 0.0392</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="results/figures/fig1_methods.png" alt="Bar chart of accuracy and macro-F1 for Naive Bayes, Perceptron and k-NN on the balanced and natural test sets, with each seed as a dot">
+    <figcaption>Figure 1. Bars show the mean over five seeds, error bars the standard deviation, dots the individual seeds. Our k-NN has the widest spread of the three methods; the Lab 06 version is far below it.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Perceptron leads on the balanced test</strong> by 2.4 points of accuracy over Naive Bayes, far beyond the seed spread (about 0.2 points).</li>
+    <li><strong>Naive Bayes and the Perceptron tie on the natural test.</strong> The 0.2-point accuracy gap is smaller than the standard deviation. Naive Bayes is clearly better on top-3.</li>
+    <li><strong>k-NN is last</strong> on every measure, 7.5 to 8.5 points behind the best method, and the least stable: its standard deviation is 2.5 to 8.5 times larger and its best k changes with the seed (15 or 30).</li>
+    <li><strong>The Lab 06 version of k-NN is much worse</strong> (0.288 against 0.468 natural accuracy), and it sends 2,612 of the 15,000 natural-test rows to chapter 01. With every word counting the same, generic words weigh as much as specific ones, and a description with no known words is equally far from many rows. This supports the tf-idf features and the weighted vote.</li>
+    <li><strong>Ties mattered for k-NN.</strong> Before equal similarities were broken the same way every time, k-NN&rsquo;s natural-accuracy spread over seeds was 0.023; now it is 0.014.</li>
+    <li>Natural scores are lower than balanced scores because the training set is balanced while the natural test is dominated by large, harder chapters.</li>
+  </ul>
+
+  <h3>Choosing the vocabulary</h3>
+  <figure>
+    <img src="results/figures/fig3_sweep.png" alt="Line chart of validation macro-F1 against vocabulary size for each method, with and without bigrams and number tokens">
+    <figcaption>Figure 2. Validation macro-F1 against vocabulary size (seed 170). Using every word plus bigrams raised every method by 3.5 to 4.5 points over Milestone 2, which used 5,000 words.</figcaption>
+  </figure>
+  <p>Bigrams lowered scores under a 5,000 or 10,000 cap, because they take slots from single words, and added about 1 point at 40,000 features. Number tokens gave no consistent gain: at 40,000 features with bigrams they changed validation macro-F1 from 0.6957 to 0.6898 for Naive Bayes and from 0.7157 to 0.7183 for the Perceptron, one seed each, so we call it a tie.</p>
+
+  <h3>Correcting for the real chapter mix</h3>
+  <div class="scroll"><table>
+    <caption>Mean &plusmn; sample standard deviation over 5 seeds. &ldquo;real, M3 rule&rdquo; chooses the strength by natural accuracy alone; &ldquo;real, final rule&rdquo; uses the average of natural accuracy and balanced macro-F1. The guarded rule chose the same strengths as the final rule on every seed, so its results are identical.</caption>
+    <thead><tr><th>Method</th><th>Prior</th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th><th>Value on wrong rows (natural)</th><th>Rows predicted as ch. 01 (natural)</th></tr></thead>
+    <tbody>
+      <tr class="group"><th colspan="8">Naive Bayes</th></tr>
+      <tr><td></td><td>balanced</td><td>0.6991 &plusmn; 0.0011</td><td>0.7007 &plusmn; 0.0013</td><td>0.5500 &plusmn; 0.0031</td><td>0.4834 &plusmn; 0.0010</td><td>26.7% &plusmn; 0.6</td><td>273 &plusmn; 7</td></tr>
+      <tr><td></td><td>real, M3 rule</td><td>0.6448 &plusmn; 0.0304</td><td>0.6729 &plusmn; 0.0195</td><td>0.6210 &plusmn; 0.0018</td><td>0.5876 &plusmn; 0.0098</td><td>20.2% &plusmn; 0.8</td><td>6 &plusmn; 4</td></tr>
+      <tr><td></td><td>real, final rule</td><td>0.6585 &plusmn; 0.0016</td><td>0.6818 &plusmn; 0.0014</td><td>0.6218 &plusmn; 0.0018</td><td>0.5841 &plusmn; 0.0023</td><td>20.4% &plusmn; 0.7</td><td>9 &plusmn; 3</td></tr>
+      <tr class="group"><th colspan="8">Perceptron</th></tr>
+      <tr><td></td><td>balanced</td><td>0.7227 &plusmn; 0.0016</td><td>0.7219 &plusmn; 0.0019</td><td>0.5480 &plusmn; 0.0030</td><td>0.4813 &plusmn; 0.0030</td><td>26.8% &plusmn; 1.4</td><td>225 &plusmn; 11</td></tr>
+      <tr><td></td><td>real, M3 rule</td><td>0.6497 &plusmn; 0.0566</td><td>0.6792 &plusmn; 0.0415</td><td>0.6275 &plusmn; 0.0042</td><td>0.5951 &plusmn; 0.0111</td><td>20.5% &plusmn; 1.0</td><td>4 &plusmn; 2</td></tr>
+      <tr><td></td><td>real, final rule</td><td>0.6768 &plusmn; 0.0065</td><td>0.6990 &plusmn; 0.0042</td><td>0.6287 &plusmn; 0.0026</td><td>0.6001 &plusmn; 0.0046</td><td>20.4% &plusmn; 0.8</td><td>4 &plusmn; 1</td></tr>
+      <tr class="group"><th colspan="8">k-NN</th></tr>
+      <tr><td></td><td>balanced</td><td>0.6482 &plusmn; 0.0042</td><td>0.6465 &plusmn; 0.0040</td><td>0.4675 &plusmn; 0.0139</td><td>0.4055 &plusmn; 0.0053</td><td>36.0% &plusmn; 4.9</td><td>404 &plusmn; 79</td></tr>
+      <tr><td></td><td>real, M3 rule</td><td>0.5807 &plusmn; 0.0031</td><td>0.6075 &plusmn; 0.0042</td><td>0.5736 &plusmn; 0.0122</td><td>0.5190 &plusmn; 0.0092</td><td>23.4% &plusmn; 1.2</td><td>109 &plusmn; 17</td></tr>
+      <tr><td></td><td>real, final rule</td><td>0.6224 &plusmn; 0.0217</td><td>0.6373 &plusmn; 0.0144</td><td>0.5549 &plusmn; 0.0127</td><td>0.4829 &plusmn; 0.0202</td><td>25.3% &plusmn; 2.0</td><td>140 &plusmn; 25</td></tr>
+    </tbody>
+  </table></div>
+  <figure>
+    <img src="results/figures/fig2_prior.png" alt="Four bar charts comparing the balanced prior and the real chapter prior on accuracy and macro-F1 for both test sets">
+    <figcaption>Figure 3. Effect of the real prior (final rule). Dots are the individual seeds. The correction helps every method on the natural test and costs a little on the balanced test.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Natural-test gain.</strong> With the final rule, natural accuracy rises 7.2 points for Naive Bayes, 8.1 for the Perceptron and 8.7 for k-NN, and natural macro-F1 rises 10.1, 11.9 and 7.7 points. The value on wrong rows falls from about 27% to about 20% (36% to 25% for k-NN), and rows wrongly sent to chapter 01 fall from 273, 225 and 404 to 9, 4 and 140.</li>
+    <li><strong>Balanced-test cost.</strong> Balanced macro-F1 falls 1.9 points for Naive Bayes, 2.3 for the Perceptron and 0.9 for k-NN, because the correction favours common chapters.</li>
+    <li><strong>What the final rule fixed.</strong> The Milestone 3 rule chose the strength by natural accuracy alone. Perceptron seed 172 chose strength 0.5 (the other seeds chose 0.25) and lost far more on the balanced test; Naive Bayes seed 173 chose strength 2 (the others chose 1). With the final rule, every seed picks strength 1 for Naive Bayes and 0.25 for the Perceptron, and the balanced-test standard deviation of accuracy drops from 0.030 to 0.002 and from 0.057 to 0.007. The guarded rule makes exactly the same choices, but our final rule gets there using 2022 data only. Naive Bayes seed 173 was really a trade-off point, with the best natural macro-F1 of its five seeds, so the final rule gives up a little natural macro-F1 (0.5876 to 0.5841) for stability.</li>
+  </ul>
+  <figure>
+    <img src="results/figures/fig6_tradeoff.png" alt="Scatter plot of balanced-test macro-F1 against natural-test macro-F1 for every seed, method and prior">
+    <figcaption>Figure 4. One point per seed. Circles are the balanced prior and triangles the real prior (final rule), labelled with the chosen strength. Up and to the right is better.</figcaption>
+  </figure>
+
+  <h3>Where the models fail</h3>
+  <figure>
+    <img src="results/figures/fig4_per_chapter.png" alt="Scatter of per-chapter recall against chapter size, and bars of recall on the ten largest chapters">
+    <figcaption>Figure 5. Per-chapter recall on the natural test (Milestone 2 models, 5,000-word vocabulary). Points at chapter sizes 1 to 3 are too small to read.</figcaption>
+  </figure>
+  <p>Recall falls as chapters get larger. The weakest large chapters are 39 plastics (Perceptron recall 0.28), 73 iron and steel articles (0.28), 84 machinery (0.35), 85 electrical machinery (0.40) and 90 instruments (0.44). The most common mistakes all involve chapters 84 and 85: electrical to instruments, machinery to vehicles, and electrical and machinery to each other. Short part descriptions such as &ldquo;SPARE PARTS&rdquo; or &ldquo;ADAPTOR&rdquo; fit several of these chapters.</p>
+  <figure>
+    <img src="results/figures/fig5_perceptron.png" alt="Line chart of the Perceptron training mistake rate over five epochs, falling from 0.45 to 0.34">
+    <figcaption>Figure 6. Perceptron training mistakes per epoch (Milestone 2 run). The rate keeps falling slowly but never reaches zero.</figcaption>
+  </figure>
+  <h3>How much training data is enough</h3>
+  <p>We reran all three methods with 10%, 25% and 50% of the training rows and compared with the full training set (five seeds each).</p>
+  <figure>
+    <img src="results/figures/fig7_learning_curve.png" alt="Line chart of macro-F1 against the share of training rows for Naive Bayes and the Perceptron on both test sets">
+    <figcaption>Figure 7. Macro-F1 against the share of training rows (balanced prior). Error bars are the standard deviation over five seeds.</figcaption>
+  </figure>
+  <p>Naive Bayes and the Perceptron keep improving: each doubling of the training rows adds about 1.5 to 2.2 points of balanced macro-F1 and 2.4 to 2.9 points of natural accuracy, and the curves have not flattened. Using ten times more data (10% to 100%) adds 5.6 points of balanced macro-F1 for Naive Bayes and 5.0 for the Perceptron. k-NN gains less, about 1 point of balanced macro-F1 per doubling (2.7 points from 10% to 100%): having more rows to compare against helps it less than learning from them helps the other two. So the sample size limits our scores. We only tested up to our cap of 1,500 rows per chapter, so we cannot say where the gains stop.</p>
+
+  <h3>What chapter 01 costs</h3>
+  <p>Chapter 01 (live animals) has very few real rows and mostly unrelated goods under that label. We removed it from every split (training, validation and both test sets) and reran all three methods on the same five seeds.</p>
+  <figure>
+    <img src="results/figures/fig8_exclude_ch01.png" alt="Bar charts of natural-test macro-F1 and accuracy for each method, with all chapters and with chapter 01 excluded">
+    <figcaption>Figure 8. Natural-test scores with all chapters and with chapter 01 excluded, five seeds each, balanced prior.</figcaption>
+  </figure>
+  <div class="scroll"><table>
+    <caption>Change from removing chapter 01, in percentage points (same five seeds, balanced prior)</caption>
+    <thead><tr><th>Method</th><th></th><th>Balanced acc</th><th>Balanced macro-F1</th><th>Natural acc</th><th>Natural macro-F1</th></tr></thead>
+    <tbody>
+      <tr><td>Naive Bayes</td><td></td><td>+0.5</td><td>+0.4</td><td>+0.4</td><td>+0.1</td></tr>
+      <tr><td>Perceptron</td><td></td><td>+0.4</td><td>+0.4</td><td>+0.6</td><td>+0.4</td></tr>
+      <tr><td>k-NN</td><td></td><td>+0.5</td><td>+0.4</td><td>+1.6</td><td>+0.5</td></tr>
+    </tbody>
+  </table></div>
+  <p>For Naive Bayes and the Perceptron the change is about half a point or less, which is close to our tie threshold. k-NN gains more, but its seeds also vary the most. Part of every change is mechanical, because the test sets also lose their chapter-01 rows (200 of the 19,200 balanced test rows). So chapter-01 label noise is not what limits these methods most; the large, confusable chapters are.</p>
+</section>
+
+<section id="discussion">
+  <h2>Discussion</h2>
+  <p>The explanations below are our reading of the results. We have not run experiments that isolate each cause.</p>
+  <h3>Why the methods performed as they did</h3>
+  <ul>
+    <li><strong>Perceptron versus Naive Bayes.</strong> The Perceptron learns weights that separate similar chapters directly, which helps when all chapters are equally common, so it leads on the balanced test. Naive Bayes produces better-ranked scores, which fits its lead on top-3. On the natural test the two tie.</li>
+    <li><strong>k-NN.</strong> One-word descriptions such as &ldquo;SPARE PARTS&rdquo; have many near-identical neighbours in several chapters, so the neighbours disagree and the vote is unstable. Many of those neighbours tie exactly, and k-NN also depends on which training rows happen to be present, which fits its large seed-to-seed spread.</li>
+    <li><strong>The real prior.</strong> It moves ambiguous descriptions toward common chapters. That is right more often on real traffic, where a few chapters dominate, and wrong more often on the balanced test.</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li><strong>Label noise.</strong> The labels are what importers declared. In chapter 01 we found mostly unrelated goods, so scores in that chapter are limited by the data, not the model. Removing chapter 01 from every split changed Naive Bayes and Perceptron scores by about half a point or less, so this noise is not their main limit.</li>
+    <li><strong>Training is not the real distribution.</strong> Accuracy on the natural and balanced tests differs by design; we report both.</li>
+    <li><strong>Thin chapters.</strong> The natural test has four chapters with no rows and several with a single row, so macro-F1 there is noisy.</li>
+    <li><strong>The guarded rule&rsquo;s tolerance of 0.04 is partly informed by test results.</strong> It was chosen after seeing that two runs lost far more balanced-test macro-F1 than the others. That is why our final rule is the combined one, which uses 2022 data only; it happens to make the same choices.</li>
+    <li><strong>Spread is about the training sample.</strong> The test sets are fixed across seeds, so the standard deviations do not include test-sample noise (about 0.7 points).</li>
+    <li><strong>Sample size.</strong> Scores were still rising at our cap of 1,500 rows per chapter (about 143,000 training rows), so a larger sample would probably score higher.</li>
+    <li><strong>k-NN tuning</strong> used 4,000 random validation rows.</li>
+    <li><strong>We compare three methods, not four.</strong> The Decision Tree listed as optional in our proposal was left out so that each method could be tuned, run over five seeds and explained in full.</li>
+    <li><strong>The per-chapter and mistake-curve figures</strong> come from our Milestone 2 models, not the final setting.</li>
+  </ul>
+  <h3>Possible improvements</h3>
+  <p>Add a method that uses word order or sub-word features, so short and ambiguous descriptions have more to work with. Use other fields in the data, such as quantity or unit of measure, which can separate chapters that the text cannot. Clean or down-weight chapters with known label noise. Choose the prior strength with a larger natural validation sample. Raise the per-chapter cap, since the learning curve was still rising.</p>
+</section>
+
+<section id="conclusion">
+  <h2>Conclusion</h2>
+  <p>Three from-scratch methods can predict the HS chapter of a Philippine import from its description alone, reaching about 72% accuracy on a balanced test and about 55% on the natural mix for the best balanced-prior models, against about 1% for random guessing. The Perceptron is best when every chapter counts equally; Naive Bayes matches it on the natural test and ranks better in its top three; k-NN is last and the least stable.</p>
+  <p>The larger gain came from matching the model to the real chapter mix. A prior correction, with its strength chosen on 2022 data only, raised the natural accuracy of Naive Bayes and the Perceptron to about 62 to 63% and their natural macro-F1 to about 58 to 60%, cut the value of wrongly classified goods from about 27% to about 20%, and stopped the models from sending hundreds of unrelated rows to chapter 01. The cost was 0.9 to 2.3 points of balanced macro-F1. Which setting is right depends on the use: the natural test is closer to what a customs office sees. More training data would help, because scores were still rising at about 143,000 training rows.</p>
+</section>
+
+<section id="references">
+  <h2>References and AI use</h2>
+  <p class="ref">Abante, K. (2020). <em>An Open Data Set of Twenty Million Import Transactions from the Bureau of Customs of the Philippines (2012&ndash;2019).</em> doi:10.13140/RG.2.2.24053.73444</p>
+  <p class="ref">BetterGov.PH. <em>Open Customs Data</em> (Bureau of Customs import transactions, 2012&ndash;2025). <a href="https://huggingface.co/datasets/bettergovph/open-customs-data">huggingface.co/datasets/bettergovph/open-customs-data</a></p>
+  <p class="ref">Bureau of Customs of the Philippines. (2012&ndash;2025). <em>Import Transaction Records.</em></p>
+  <p class="ref">World Customs Organization. <em>What is the Harmonized System (HS)?</em> wcoomd.org.</p>
+  <p class="ref">Russell, S. J., &amp; Norvig, P. (2021). <em>Artificial Intelligence: A Modern Approach</em> (4th Global ed.). Pearson Education Limited.</p>
+  <p class="ref">Vitter, J. S. (1985). Random sampling with a reservoir. <em>ACM Transactions on Mathematical Software, 11</em>(1), 37&ndash;57.</p>
+  <p class="ref">Freund, Y., &amp; Schapire, R. E. (1999). Large margin classification using the perceptron algorithm. <em>Machine Learning, 37</em>(3), 277&ndash;296. (Averaged perceptron.)</p>
+  <p class="ref">Daum&eacute; III, H. (2006). <em>Practical Structured Learning Techniques for Natural Language Processing</em> (PhD thesis). University of Southern California. (The averaging trick we use.)</p>
+  <p class="ref">Manning, C. D., Raghavan, P., &amp; Sch&uuml;tze, H. (2008). <em>Introduction to Information Retrieval.</em> Cambridge University Press. (tf-idf weighting, cosine similarity, Naive Bayes and k-NN for text.)</p>
+  <p class="ref">CMSC 170 laboratory handouts on Naive Bayes with Laplace smoothing, k-nearest neighbors and the perceptron, and the lecture slides on spam filtering and linear classification, University of the Philippines Los Ba&ntilde;os.</p>
+
+  <h3>AI tool use</h3>
+  <p>We used Claude (Anthropic) as a coding and writing assistant. Every part was reviewed, tested and run by the member listed for it in <a href="https://github.com/jauntsmirk/cmsc170-project/blob/main/docs/TASKLOG.md">the task log</a>, and every member can explain it. Claude helped with:</p>
+  <ul>
+    <li>Milestone 1: searching for and comparing datasets, and drafting the proposal.</li>
+    <li>Milestone 3: the multi-seed experiment runner, the summary script and their tests (Mark), and the prior and number-token options (Jose and Joas).</li>
+    <li>Milestone 4: the guarded prior rule and the <code>--train-frac</code> and <code>--exclude</code> options (Joas); the inverted-index k-NN, the Lab 06 k-NN and the combined prior rule (Jose); merging the two Milestone 4 branches and the k-NN tie rule (Mark).</li>
+    <li>Drafting the README, this page, the task log and the milestone reports.</li>
+    <li>Explaining and reviewing our code, and suggesting improvements, while we learned it.</li>
+  </ul>
+  <p>No code was copied from online sources, and no external machine-learning library was used.</p>
+</section>
+
+<section id="links">
+  <h2>Code and slides</h2>
+  <ul>
+    <li>Repository: <a href="https://github.com/jauntsmirk/cmsc170-project">github.com/jauntsmirk/cmsc170-project</a>. It holds the source code, the README with run and reproduce instructions, the dataset download instructions, and the task log of member contributions.</li>
+    <li>Presentation slides: the link will be added here before presentation day.</li>
+  </ul>
+</section>
+
+<footer>Team Kramer &middot; CMSC 170 project &middot; Institute of Computer Science, University of the Philippines Los Ba&ntilde;os</footer>
+</main>
+</div>
+</body>
+</html>
