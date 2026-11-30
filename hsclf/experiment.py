@@ -62,7 +62,7 @@ KNN_VAL_LIMIT = 4000  # random validation rows used to tune k-NN (speed)
 PRIOR_GRID = [0, 0.25, 0.5, 1, 2, 4]
 PRIORS = ("balanced", "real")
 PRIOR_RULES = ("natural_acc", "combined", "guarded")
-# prior_rule="guarded" (Ivan's rule): largest drop in balanced-validation macro-F1 (against
+# prior_rule="guarded" (Joas's rule): largest drop in balanced-validation macro-F1 (against
 # strength 0) that a strength may cost. 0.04 was set after seeing that two Milestone 3 picks
 # lost about 0.06 and 0.12 on the balanced test while the normal picks lost about 0.02 to
 # 0.03, so it is partly informed by test results. That is why "combined", which uses 2022

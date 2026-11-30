@@ -62,6 +62,11 @@ Timings are from an Intel Core Ultra 9 185H with pip's NumPy. k-NN takes most of
 
 ## Results (5 seeds, vocab 40,000 with bigrams)
 
+These are the Milestone 3 numbers. The k-NN row was made with the old search, which broke ties
+between equal similarities arbitrarily; with the Milestone 4 tie rule, k-NN scores 0.6482 balanced
+and 0.4675 natural accuracy (see "Ties" below). Final results: `results/m3_comparison.md` and
+`docs/MILESTONE4_REPORT.md`.
+
 | Method | Balanced acc | Balanced macro-F1 | Natural acc | Natural macro-F1 | Natural top-3 |
 |---|---|---|---|---|---|
 | Perceptron | 0.7227 ± 0.0016 | 0.7219 ± 0.0019 | 0.5480 ± 0.0030 | 0.4813 ± 0.0030 | 0.7323 ± 0.0025 |
@@ -136,7 +141,7 @@ Tests: `tests/test_priors_numbers.py` (fake data, no download needed).
 
 Run everything in order with `bash scripts/run_m4.sh` (Linux/macOS) or `scripts/run_m4.ps1` (Windows).
 
-### Fast k-NN search (same results)
+### Fast k-NN search (same neighbours)
 `KNN.neighbours` now uses an inverted index: for every word, the training rows that contain it
 and the word's weight there. A query reads only its own words' lists and adds up the products
 with `np.bincount`; rows sharing no word score 0, exactly as the full dot product gives them.
@@ -171,7 +176,7 @@ old rule. The rule is saved in the new `prior_rule` column; old real-prior rows 
 `natural_acc`, the rule they were made with.
 
 ### Guarded rule (`--prior-rule guarded`, comparison only)
-Ivan's rule from the `priors-and-numbers` branch: best natural-2022 accuracy among the strengths
+Joas's rule from the `priors-and-numbers` branch: best natural-2022 accuracy among the strengths
 that cost at most 0.04 balanced-validation macro-F1 (`GUARD_TOLERANCE`). It works, but 0.04 was
 chosen after seeing Milestone 3 test results, so it is reported as a comparison and "combined"
 (2022 data only) is the final rule. Its rows were made as `prior=real_guarded` and are stored as

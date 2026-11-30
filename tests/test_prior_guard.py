@@ -1,5 +1,5 @@
 """
-Tests for prior_rule="guarded" (experiment._tune_prior), Ivan's comparison rule.
+Tests for prior_rule="guarded" (experiment._tune_prior), Joas's comparison rule.
 Hand-made score arrays, so no data and no real models are needed.
 """
 import os
